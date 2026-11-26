@@ -23,7 +23,7 @@ data class SmartBoardConfig(
     companion object {
         const val DEFAULT_BOT_TOKEN = ""
         const val DEFAULT_BOT_USERNAME = ""
-        const val DEFAULT_SERVER_URL = "http://127.0.0.1:3000"
+        const val DEFAULT_SERVER_URL = "https://mukamal-doska.onrender.com"
         const val MODE_RENDER_SERVER = "RENDER_SERVER"
         const val MODE_DIRECT_BOT = "DIRECT_BOT"
     }
@@ -66,6 +66,17 @@ class SmartBoardPreferences(context: Context) {
             genId
         }
 
+        val isLocalWebEnabled = prefs.getBoolean(KEY_LOCAL_WEB_SERVER_ENABLED, false)
+        val rawServerUrl = prefs.getString(KEY_SERVER_URL, null)?.trim().orEmpty()
+        val resolvedServerUrl = if (
+            rawServerUrl.isBlank() ||
+            (!isLocalWebEnabled && rawServerUrl == "http://127.0.0.1:3000")
+        ) {
+            SmartBoardConfig.DEFAULT_SERVER_URL
+        } else {
+            rawServerUrl
+        }
+
         return SmartBoardConfig(
             botToken = finalToken,
             botUsername = finalUsername,
@@ -79,8 +90,8 @@ class SmartBoardPreferences(context: Context) {
             keepScreenAwake = prefs.getBoolean(KEY_KEEP_AWAKE, true),
             isRegistered = prefs.getBoolean(KEY_IS_REGISTERED, false),
             connectionMode = prefs.getString(KEY_CONNECTION_MODE, SmartBoardConfig.MODE_RENDER_SERVER) ?: SmartBoardConfig.MODE_RENDER_SERVER,
-            serverUrl = prefs.getString(KEY_SERVER_URL, SmartBoardConfig.DEFAULT_SERVER_URL) ?: SmartBoardConfig.DEFAULT_SERVER_URL,
-            isLocalWebServerEnabled = prefs.getBoolean(KEY_LOCAL_WEB_SERVER_ENABLED, false)
+            serverUrl = resolvedServerUrl,
+            isLocalWebServerEnabled = isLocalWebEnabled
         )
     }
 
@@ -88,6 +99,18 @@ class SmartBoardPreferences(context: Context) {
 
     fun setBoardRegistered(registered: Boolean) {
         prefs.edit().putBoolean(KEY_IS_REGISTERED, registered).apply()
+    }
+
+    fun getDeployEpoch(): String = prefs.getString(KEY_DEPLOY_EPOCH, "") ?: ""
+
+    fun setDeployEpoch(epoch: String) {
+        prefs.edit().putString(KEY_DEPLOY_EPOCH, epoch.trim()).apply()
+    }
+
+    fun wasServerSynced(): Boolean = prefs.getBoolean(KEY_WAS_SERVER_SYNCED, false)
+
+    fun setServerSynced(synced: Boolean) {
+        prefs.edit().putBoolean(KEY_WAS_SERVER_SYNCED, synced).apply()
     }
 
     fun hasMasterRoleInitialized(): Boolean =
@@ -142,5 +165,7 @@ class SmartBoardPreferences(context: Context) {
         private const val KEY_SERVER_URL = "key_server_url"
         private const val KEY_LOCAL_WEB_SERVER_ENABLED = "key_local_web_server_enabled"
         private const val KEY_MASTER_ROLE_INITIALIZED = "key_master_role_initialized"
+        private const val KEY_DEPLOY_EPOCH = "key_deploy_epoch"
+        private const val KEY_WAS_SERVER_SYNCED = "key_was_server_synced"
     }
 }

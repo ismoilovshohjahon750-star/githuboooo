@@ -40,6 +40,8 @@ class BoardServerClient(
     private var currentCall: okhttp3.Call? = null
     @Volatile
     private var activeServerUrl: String = SmartBoardConfig.DEFAULT_SERVER_URL
+    @Volatile
+    private var lastLocalRegisterMs: Long = 0L
 
     var isPollingActive = false
         private set
@@ -100,8 +102,9 @@ class BoardServerClient(
 
                             val json = JSONObject(bodyString)
                             if (json.optBoolean("status", false) || json.optString("status") == "ok") {
-                                val regRoomName = json.optString("registeredRoomName", "")
-                                val regRoomId = json.optString("registeredRoomId", "")
+                                val regRoomName = if (json.isNull("registeredRoomName")) "" else json.optString("registeredRoomName", "")
+                                val regRoomId = if (json.isNull("registeredRoomId")) "" else json.optString("registeredRoomId", "")
+                                val serverDeployEpoch = if (json.isNull("deployEpoch")) "" else json.optString("deployEpoch", "")
                                 val isRegistered = json.optBoolean("isRegistered", false)
 
                                 if (isRegistered && regRoomName.isNotBlank()) {
@@ -109,6 +112,12 @@ class BoardServerClient(
                                     val needsUpdate = !config.isRegistered ||
                                         regRoomName != config.roomName ||
                                         resolvedId != config.boardId
+                                    if (serverDeployEpoch.isNotBlank() && serverDeployEpoch != prefs.getDeployEpoch()) {
+                                        prefs.setDeployEpoch(serverDeployEpoch)
+                                    }
+                                    if (!prefs.wasServerSynced()) {
+                                        prefs.setServerSynced(true)
+                                    }
                                     if (needsUpdate) {
                                         Log.i(tag, "Doska xona ma'lumoti serverdan yangilandi: $regRoomName ($resolvedId)")
                                         prefs.saveConfig(
@@ -121,6 +130,22 @@ class BoardServerClient(
                                         prefs.setBoardRegistered(true)
                                         withContext(Dispatchers.Main) {
                                             LessonSessionManager.onBoardRegisteredFromBot?.invoke(resolvedId, regRoomName)
+                                        }
+                                    }
+                                } else if (!isRegistered && config.isRegistered) {
+                                    val withinRegisterGrace = (System.currentTimeMillis() - lastLocalRegisterMs) < 6000L
+                                    val savedEpoch = prefs.getDeployEpoch()
+                                    val epochChanged = serverDeployEpoch.isNotBlank() && savedEpoch.isNotBlank() && serverDeployEpoch != savedEpoch
+                                    if (!withinRegisterGrace && (epochChanged || prefs.wasServerSynced())) {
+                                        Log.i(tag, "Server bazasi yangilangani yoki xona o'chirilgani sababli mahalliy holat tozalandi.")
+                                        prefs.saveConfig(config.copy(roomName = "", isRegistered = false))
+                                        prefs.setBoardRegistered(false)
+                                        prefs.setServerSynced(false)
+                                        if (serverDeployEpoch.isNotBlank()) {
+                                            prefs.setDeployEpoch(serverDeployEpoch)
+                                        }
+                                        withContext(Dispatchers.Main) {
+                                            LessonSessionManager.onBoardUnregisteredFromBot?.invoke()
                                         }
                                     }
                                 }
@@ -228,6 +253,7 @@ class BoardServerClient(
     }
 
     fun registerBoardOnServer(boardId: String, roomName: String) {
+        lastLocalRegisterMs = System.currentTimeMillis()
         val config = prefs.loadConfig()
         val url = config.serverUrl.trim().removeSuffix("/").ifBlank { activeServerUrl }
         val payload = JSONObject().apply {
@@ -236,7 +262,16 @@ class BoardServerClient(
             put("hardwareId", hardwareId)
             put("roomName", roomName)
         }
-        postAsync("$url/api/board/register", payload)
+        postAsync("$url/api/board/register", payload) { body ->
+            try {
+                val json = JSONObject(body)
+                val epoch = if (json.isNull("deployEpoch")) "" else json.optString("deployEpoch", "")
+                if (epoch.isNotBlank()) {
+                    prefs.setDeployEpoch(epoch)
+                }
+                prefs.setServerSynced(true)
+            } catch (_: Exception) {}
+        }
     }
 
     fun notifyLessonExpired() {
@@ -260,7 +295,11 @@ class BoardServerClient(
         postAsync("$serverUrl/api/board/ack", payload)
     }
 
-    private fun postAsync(url: String, payload: JSONObject) {
+    private fun postAsync(
+        url: String,
+        payload: JSONObject,
+        onSuccessBody: ((String) -> Unit)? = null
+    ) {
         try {
             val mediaType = "application/json; charset=utf-8".toMediaType()
             val requestBody = payload.toString().toRequestBody(mediaType)
@@ -275,7 +314,12 @@ class BoardServerClient(
                 }
 
                 override fun onResponse(call: okhttp3.Call, response: okhttp3.Response) {
-                    response.close()
+                    response.use { resp ->
+                        if (resp.isSuccessful && onSuccessBody != null) {
+                            val body = resp.body?.string().orEmpty()
+                            if (body.isNotBlank()) onSuccessBody(body)
+                        }
+                    }
                 }
             })
         } catch (_: Exception) {}

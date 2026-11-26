@@ -153,8 +153,9 @@ class EmbeddedWebServerTest {
     fun `first install role flags persist master vs secondary client correctly`() {
         val prefs = SmartBoardPreferences(context)
         assertFalse(prefs.hasMasterRoleInitialized())
+        assertEquals("https://mukamal-doska.onrender.com", prefs.loadConfig().serverUrl)
 
-        prefs.markMasterRoleInitialized(isMaster = true, resolvedServerUrl = SmartBoardConfig.DEFAULT_SERVER_URL)
+        prefs.markMasterRoleInitialized(isMaster = true, resolvedServerUrl = "http://127.0.0.1:3000")
         assertTrue(prefs.hasMasterRoleInitialized())
         val masterCfg = prefs.loadConfig()
         assertTrue(masterCfg.isLocalWebServerEnabled)

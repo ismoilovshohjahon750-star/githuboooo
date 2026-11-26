@@ -58,7 +58,11 @@ function looksLikeMacOrDeviceId(val) {
 
 function isValidDeviceIdInput(val) {
   const clean = normalizeId(val);
-  return clean.length >= 4 && clean.length <= 64 && /^[A-Z0-9_:-]+$/.test(clean);
+  return clean.length >= 4 && clean.length <= 40 && /^[A-Z0-9_:-]+$/.test(clean);
+}
+
+function stripBotMention(rawText) {
+  return String(rawText || '').replace(/^(\/[a-zA-Z0-9_]+)@[a-zA-Z0-9_]+(?=\s|$)/, '$1');
 }
 
 function getFormattedTime() {
@@ -84,7 +88,10 @@ function loadDatabase() {
     { id: 8223415949, name: 'Husniddin', addedAt: getFormattedTime() }
   ];
 
+  const generateEpoch = () => `ep_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
+
   const defaultData = {
+    deployEpoch: generateEpoch(),
     superAdminId: SUPER_ADMIN_ID,
     itAdmins: defaultItAdmins,
     teachers: [],
@@ -118,6 +125,7 @@ function loadDatabase() {
       const finalData = {
         ...defaultData,
         ...parsed,
+        deployEpoch: parsed.deployEpoch || defaultData.deployEpoch,
         itAdmins: mergedItAdmins,
         superAdminId: SUPER_ADMIN_ID
       };
@@ -217,7 +225,8 @@ function findRoomForDevice({ mac, boardId, hardwareId, boardKey, roomName }) {
       (r) =>
         r.name &&
         r.name.trim().toLowerCase() === cleanRoomName &&
-        (!r.boundBoardKey || candidates.includes(normalizeId(r.boundBoardKey)))
+        !r.boundBoardKey &&
+        !looksLikeMacOrDeviceId(r.id)
     ) || null;
   }
   return null;
@@ -369,12 +378,21 @@ function enqueueCommandForTarget(target, command) {
       (bRoomName && bRoomName === cleanTarget) ||
       (cleanTargetNoColon.length >= 6 &&
         [bKey, bMac, bBoardId, bRoomId].map(stripColons).includes(cleanTargetNoColon)) ||
-      matchedRooms.some(
-        (r) =>
-          normalizeId(r.id) === bKey ||
-          normalizeId(r.id) === bRoomId ||
-          (bRoomName && normalizeId(r.name) === bRoomName)
-      );
+      matchedRooms.some((r) => {
+        const rId = normalizeId(r.id);
+        const rBound = normalizeId(r.boundBoardKey);
+        const rIdNoColon = stripColons(rId);
+        return (
+          rId === bKey ||
+          rId === bMac ||
+          rId === bBoardId ||
+          rId === bHwId ||
+          rId === bRoomId ||
+          (rBound && [bKey, bMac, bBoardId, bHwId, bRoomId].includes(rBound)) ||
+          (rIdNoColon.length >= 6 &&
+            [bKey, bMac, bBoardId, bRoomId].map(stripColons).includes(rIdNoColon))
+        );
+      });
 
     if (matchesThisBoard) {
       matchedBoardKeys.add(bKey);
@@ -460,6 +478,7 @@ app.get('/', (req, res) => {
     status: 'online',
     service: 'SmartBoard 86 Locker - Render Central Server',
     time: getFormattedTime(),
+    deployEpoch: db.deployEpoch || '',
     botConnected: Boolean(bot && !is401Reported),
     botUsername: botUsername || '',
     activeBoardsCount: connectedBoards.size,
@@ -548,6 +567,7 @@ app.post('/api/board/poll', (req, res) => {
   res.json({
     status: 'ok',
     serverTime: getFormattedTime(),
+    deployEpoch: db.deployEpoch || '',
     isRegistered: !!existingRoom,
     registeredRoomId: existingRoom ? existingRoom.id : null,
     registeredRoomName: existingRoom ? existingRoom.name : null,
@@ -626,7 +646,7 @@ app.post('/api/board/register', (req, res) => {
     }
   }
 
-  res.json({ status: 'registered', id: targetId, roomName: cleanRoomName });
+  res.json({ status: 'registered', id: targetId, roomName: cleanRoomName, deployEpoch: db.deployEpoch || '' });
 });
 
 // 45 daqiqalik dars vaqti tugaganda doska serverga xabar beradi
@@ -1086,13 +1106,51 @@ if (bot) {
     return renderBoardList(chatId, null, role);
   }
 
+  function removeRoomById(rawId) {
+    const targetId = normalizeId(rawId);
+    const targetNoColon = stripColons(targetId);
+    const index = db.rooms.findIndex(
+      (r) =>
+        normalizeId(r.id) === targetId ||
+        (targetNoColon.length >= 6 && stripColons(r.id) === targetNoColon)
+    );
+    if (index === -1) return null;
+
+    const removed = db.rooms.splice(index, 1)[0];
+    const removedId = normalizeId(removed.id);
+    const removedNoColon = stripColons(removedId);
+    const removedBound = normalizeId(removed.boundBoardKey);
+    saveDatabase(db);
+
+    enqueueCommandForTarget(removed.id, { type: 'UNREGISTER', targetRoomId: removed.id });
+
+    for (const [key, b] of connectedBoards.entries()) {
+      const ids = [key, b.mac, b.boardId, b.hardwareId, b.roomId].map(normalizeId);
+      const idsNoColon = ids.map(stripColons);
+      if (
+        ids.includes(removedId) ||
+        (removedBound && ids.includes(removedBound)) ||
+        (removedNoColon.length >= 6 && idsNoColon.includes(removedNoColon))
+      ) {
+        b.isRegistered = false;
+        b.roomId = key;
+        b.roomName = 'Biriktirilmagan';
+        activeLessons.delete(normalizeId(key));
+        notifiedNewBoards.delete(key);
+      }
+    }
+    activeLessons.delete(removedId);
+    notifiedNewBoards.delete(removedId);
+    return removed;
+  }
+
   // ==========================================
   // XABARLAR TINGLOVCHISI
   // ==========================================
   bot.on('message', async (msg) => {
     const chatId = msg.chat.id;
     const userId = msg.from.id;
-    const text = (msg.text || '').trim();
+    const text = stripBotMention((msg.text || '').trim());
     if (!text) return;
 
     const userName =
@@ -1412,6 +1470,33 @@ if (bot) {
       text.startsWith('/lock') ||
       text.toLowerCase() === 'qulf'
     ) {
+      const explicitArg = text.startsWith('/lock') ? text.replace('/lock', '').trim() : '';
+      if (explicitArg) {
+        const matched = db.rooms.find(
+          (r) =>
+            normalizeId(r.id) === normalizeId(explicitArg) ||
+            r.name.toLowerCase().includes(explicitArg.toLowerCase())
+        );
+        if (matched) {
+          enqueueCommandForTarget(matched.id, { type: 'LOCK', targetRoomId: matched.id });
+          activeLessons.delete(normalizeId(matched.id));
+          logAccess(userId, displayName, role, `Doska qulflandi: ${matched.name}`);
+          return bot.sendMessage(
+            chatId,
+            `<b>Doska qulflandi</b>\n${DIVIDER}\nXona: <b>${escapeHtml(matched.name)}</b>\nMas'ul: <b>${escapeHtml(displayName)}</b>\nVaqt: <code>${getFormattedTime()}</code>`,
+            {
+              parse_mode: 'HTML',
+              reply_markup: {
+                inline_keyboard: [
+                  [{ text: 'Darsni boshlash (45 min)', callback_data: `action_unlock:${matched.id}` }],
+                  [{ text: 'Doskalar ro\'yxatiga qaytish', callback_data: 'show_board_list' }]
+                ]
+              }
+            }
+          );
+        }
+      }
+
       if (db.rooms.length === 0 && connectedBoards.size === 0) {
         return bot.sendMessage(chatId, 'Hozircha serverga ulangan doska mavjud emas.');
       }
@@ -1419,6 +1504,7 @@ if (bot) {
       if (db.rooms.length === 1 && connectedBoards.size <= 1) {
         const singleRoom = db.rooms[0];
         enqueueCommandForTarget(singleRoom.id, { type: 'LOCK', targetRoomId: singleRoom.id });
+        activeLessons.delete(normalizeId(singleRoom.id));
         logAccess(userId, displayName, role, `Doska qulflandi: ${singleRoom.name}`);
         return bot.sendMessage(
           chatId,
@@ -1446,7 +1532,25 @@ if (bot) {
     }
 
     // 4. +10 daqiqa qo'shish
-    if (text === '+10 daqiqa qo\'shish' || text === '/extend' || text.includes('10 daqiqa')) {
+    if (text === '+10 daqiqa qo\'shish' || text.startsWith('/extend') || text.includes('10 daqiqa')) {
+      const explicitArg = text.startsWith('/extend') ? text.replace('/extend', '').trim() : '';
+      if (explicitArg) {
+        const matched = db.rooms.find(
+          (r) =>
+            normalizeId(r.id) === normalizeId(explicitArg) ||
+            r.name.toLowerCase().includes(explicitArg.toLowerCase())
+        );
+        if (matched) {
+          enqueueCommandForTarget(matched.id, { type: 'EXTEND', minutes: 10, targetRoomId: matched.id });
+          logAccess(userId, displayName, role, `+10 daqiqa qo'shildi: ${matched.name}`);
+          return bot.sendMessage(
+            chatId,
+            `<b>Dars vaqti 10 daqiqaga uzaytirildi</b>\n${DIVIDER}\nXona: <b>${escapeHtml(matched.name)}</b>\nVaqt: <code>${getFormattedTime()}</code>`,
+            { parse_mode: 'HTML' }
+          );
+        }
+      }
+
       if (db.rooms.length === 0 && connectedBoards.size === 0) {
         return bot.sendMessage(chatId, 'Hozircha serverga ulangan doska mavjud emas.');
       }
@@ -1571,11 +1675,8 @@ if (bot) {
       if (!targetId) {
         return bot.sendMessage(chatId, 'Format: <code>/del_room &lt;QURILMA_ID&gt;</code>', { parse_mode: 'HTML' });
       }
-      const index = db.rooms.findIndex((r) => normalizeId(r.id) === targetId);
-      if (index !== -1) {
-        const removed = db.rooms.splice(index, 1)[0];
-        saveDatabase(db);
-        enqueueCommandForTarget(removed.id, { type: 'UNREGISTER', targetRoomId: removed.id });
+      const removed = removeRoomById(targetId);
+      if (removed) {
         logAccess(userId, displayName, role, `Xona o'chirildi: ${removed.name} (${removed.id})`);
         return bot.sendMessage(
           chatId,
@@ -1922,11 +2023,8 @@ if (bot) {
         return bot.sendMessage(chatId, 'Bu amal faqat Super Admin va IT Adminlar uchun.');
       }
       const targetId = normalizeId(data.replace('del_room:', ''));
-      const index = db.rooms.findIndex((r) => normalizeId(r.id) === targetId);
-      if (index !== -1) {
-        const removed = db.rooms.splice(index, 1)[0];
-        saveDatabase(db);
-        enqueueCommandForTarget(removed.id, { type: 'UNREGISTER', targetRoomId: removed.id });
+      const removed = removeRoomById(targetId);
+      if (removed) {
         logAccess(userId, displayName, role, `Xona o'chirildi: ${removed.name} (${removed.id})`);
       }
       return renderRoomsManagement(chatId, messageId);

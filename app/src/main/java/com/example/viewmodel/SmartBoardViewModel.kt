@@ -70,6 +70,12 @@ class SmartBoardViewModel(application: Application) : AndroidViewModel(applicati
 
     private val _uiState = MutableStateFlow(
         SmartBoardUiState(
+            isLocked = LessonSessionManager.isLocked.value,
+            currentMode = if (LessonSessionManager.isLocked.value) BoardScreenMode.STANDBY_LOCK else BoardScreenMode.UNLOCKED_DESKTOP,
+            activeSecondsRemaining = LessonSessionManager.activeSeconds.value,
+            sessionTotalSeconds = LessonSessionManager.sessionTotalSeconds.value,
+            teacherName = LessonSessionManager.teacherName.value,
+            isTimerPaused = LessonSessionManager.isPaused.value,
             config = prefs.loadConfig(),
             teachers = accessControl.getTeachers(),
             itAdmins = accessControl.getItAdmins(),
@@ -178,6 +184,10 @@ class SmartBoardViewModel(application: Application) : AndroidViewModel(applicati
         }
 
         refreshAccessData()
+
+        if (!LessonSessionManager.isLocked.value && LessonSessionManager.activeSeconds.value > 0) {
+            startCountdownTimer()
+        }
 
         // 24/7 Fon xizmatini kafolatli boshlash
         FloatingSessionService.start(application)
@@ -419,6 +429,9 @@ class SmartBoardViewModel(application: Application) : AndroidViewModel(applicati
         val finalConfig = newConfig.copy(isRegistered = resolvedRegistered)
         prefs.saveConfig(finalConfig)
         prefs.setBoardRegistered(resolvedRegistered)
+        if (!resolvedRegistered) {
+            prefs.setServerSynced(false)
+        }
         if (resolvedRegistered && finalConfig.boardId.isNotBlank()) {
             accessControl.addRoom(finalConfig.boardId, finalConfig.roomName, "Admin Sozlamalari")
         }

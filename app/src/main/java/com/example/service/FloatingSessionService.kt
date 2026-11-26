@@ -47,6 +47,7 @@ class FloatingSessionService : Service() {
     private var wakeLock: PowerManager.WakeLock? = null
     private val serviceScope = CoroutineScope(Dispatchers.Main + SupervisorJob())
     private var updateJob: Job? = null
+    private var fallbackTimerJob: Job? = null
 
     private var tvTimer: TextView? = null
     private var tvTeacher: TextView? = null
@@ -137,6 +138,12 @@ class FloatingSessionService : Service() {
             LessonSessionManager.isPaused.value = false
 
             LessonSessionManager.onUnlockFromBot?.invoke(teacherName, durationMinutes, targetRoomId)
+            if (LessonSessionManager.onUnlockFromBot == null) {
+                startFallbackTimer()
+            } else {
+                fallbackTimerJob?.cancel()
+                fallbackTimerJob = null
+            }
 
             if (Settings.canDrawOverlays(this)) {
                 showFloatingView()
@@ -148,11 +155,27 @@ class FloatingSessionService : Service() {
         }
     }
 
+    private fun startFallbackTimer() {
+        fallbackTimerJob?.cancel()
+        fallbackTimerJob = serviceScope.launch {
+            while (!LessonSessionManager.isLocked.value && LessonSessionManager.onUnlockFromBot == null) {
+                kotlinx.coroutines.delay(1000L)
+                if (!LessonSessionManager.isPaused.value && !LessonSessionManager.isLocked.value) {
+                    val next = (LessonSessionManager.activeSeconds.value - 1).coerceAtLeast(0)
+                    LessonSessionManager.activeSeconds.value = next
+                    if (next <= 0) break
+                }
+            }
+        }
+    }
+
     private fun executeLock(targetRoomId: String, isFromServer: Boolean = false) {
         val cfg = prefs.loadConfig()
         val matches = matchesTarget(targetRoomId, cfg)
 
         if (matches) {
+            fallbackTimerJob?.cancel()
+            fallbackTimerJob = null
             LessonSessionManager.isLocked.value = true
             LessonSessionManager.isPaused.value = false
             LessonSessionManager.onLockFromBot?.invoke(targetRoomId)
@@ -162,7 +185,6 @@ class FloatingSessionService : Service() {
                 "SmartBoard 86 - Qulflangan",
                 "Kutish rejimi • Jonli fon va soat faol (${cfg.roomName})"
             )
-            openMainActivity(false)
         }
     }
 
@@ -576,21 +598,23 @@ class FloatingSessionService : Service() {
             putExtra("EXTRA_ENSURE_WALLPAPER", !openWhiteboard)
         }
         try {
-            val pi = PendingIntent.getActivity(
-                this,
-                0,
-                intent,
-                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-            )
-            pi.send()
-        } catch (_: Exception) {}
-        try {
             startActivity(intent)
-        } catch (_: Exception) {}
+        } catch (_: Exception) {
+            try {
+                val pi = PendingIntent.getActivity(
+                    this,
+                    0,
+                    intent,
+                    PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+                )
+                pi.send()
+            } catch (_: Exception) {}
+        }
     }
 
     override fun onDestroy() {
         super.onDestroy()
+        fallbackTimerJob?.cancel()
         updateJob?.cancel()
         botManager?.stopPolling()
         serverClient?.stopPolling()
