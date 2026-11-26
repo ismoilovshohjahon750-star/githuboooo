@@ -112,7 +112,6 @@ class FloatingSessionService : Service() {
         if (cleanTarget.isBlank() || cleanTarget == "ALL") return true
         val myBoardId = cfg.boardId.trim().uppercase()
         val myMac = com.example.util.DeviceHardwareUtil.getDeviceMacAddress(this).trim().uppercase()
-        val myRoom = cfg.roomName.trim().uppercase()
         val hwId = try { Settings.Secure.getString(contentResolver, Settings.Secure.ANDROID_ID) ?: "" } catch (_: Exception) { "" }.trim().uppercase()
         val cleanTargetNoColon = cleanTarget.replace(":", "")
         val myMacNoColon = myMac.replace(":", "")
@@ -120,7 +119,6 @@ class FloatingSessionService : Service() {
         return cleanTarget == myBoardId ||
                 cleanTarget == myMac ||
                 cleanTarget == hwId ||
-                (myRoom.isNotBlank() && cleanTarget == myRoom) ||
                 (myMacNoColon.isNotBlank() && cleanTargetNoColon == myMacNoColon)
     }
 

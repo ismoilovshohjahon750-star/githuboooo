@@ -343,60 +343,53 @@ function enqueueCommandForTarget(target, command) {
     return baseCmd;
   }
 
-  const matchedBoardKeys = new Set([cleanTarget]);
+  const matchedBoardKeys = new Set();
   const cleanTargetNoColon = stripColons(cleanTarget);
 
-  const matchedRooms = db.rooms.filter((r) => {
-    const rId = normalizeId(r.id);
-    const rName = normalizeId(r.name);
-    return (
-      rId === cleanTarget ||
-      rName === cleanTarget ||
-      (cleanTargetNoColon.length >= 6 && stripColons(rId) === cleanTargetNoColon)
-    );
-  });
-
-  for (const r of matchedRooms) {
-    matchedBoardKeys.add(normalizeId(r.id));
-    if (r.boundBoardKey) matchedBoardKeys.add(normalizeId(r.boundBoardKey));
+  // 1. Exact room ID or board key / MAC match
+  const exactRoom = db.rooms.find(
+    (r) =>
+      normalizeId(r.id) === cleanTarget ||
+      stripColons(normalizeId(r.id)) === cleanTargetNoColon
+  );
+  if (exactRoom) {
+    matchedBoardKeys.add(normalizeId(exactRoom.id));
+    if (exactRoom.boundBoardKey) matchedBoardKeys.add(normalizeId(exactRoom.boundBoardKey));
   }
 
+  // 2. Connected boards exact ID/MAC/hardware ID match
   for (const [key, b] of connectedBoards.entries()) {
     const bKey = normalizeId(key);
     const bMac = normalizeId(b.mac);
     const bBoardId = normalizeId(b.boardId);
     const bHwId = normalizeId(b.hardwareId);
     const bRoomId = normalizeId(b.roomId);
-    const bRoomName = normalizeId(b.roomName);
 
-    const matchesThisBoard =
+    if (
       bKey === cleanTarget ||
       bMac === cleanTarget ||
       bBoardId === cleanTarget ||
       bHwId === cleanTarget ||
       bRoomId === cleanTarget ||
-      (bRoomName && bRoomName === cleanTarget) ||
       (cleanTargetNoColon.length >= 6 &&
-        [bKey, bMac, bBoardId, bRoomId].map(stripColons).includes(cleanTargetNoColon)) ||
-      matchedRooms.some((r) => {
-        const rId = normalizeId(r.id);
-        const rBound = normalizeId(r.boundBoardKey);
-        const rIdNoColon = stripColons(rId);
-        return (
-          rId === bKey ||
-          rId === bMac ||
-          rId === bBoardId ||
-          rId === bHwId ||
-          rId === bRoomId ||
-          (rBound && [bKey, bMac, bBoardId, bHwId, bRoomId].includes(rBound)) ||
-          (rIdNoColon.length >= 6 &&
-            [bKey, bMac, bBoardId, bRoomId].map(stripColons).includes(rIdNoColon))
-        );
-      });
-
-    if (matchesThisBoard) {
+        [bKey, bMac, bBoardId, bRoomId].map(stripColons).includes(cleanTargetNoColon))
+    ) {
       matchedBoardKeys.add(bKey);
     }
+  }
+
+  // 3. Fallback: only if unique room name matches
+  if (matchedBoardKeys.size === 0) {
+    const roomsByName = db.rooms.filter((r) => normalizeId(r.name) === cleanTarget);
+    if (roomsByName.length === 1) {
+      const r = roomsByName[0];
+      matchedBoardKeys.add(normalizeId(r.id));
+      if (r.boundBoardKey) matchedBoardKeys.add(normalizeId(r.boundBoardKey));
+    }
+  }
+
+  if (matchedBoardKeys.size === 0) {
+    matchedBoardKeys.add(cleanTarget);
   }
 
   for (const k of matchedBoardKeys) {
