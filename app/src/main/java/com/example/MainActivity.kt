@@ -107,15 +107,17 @@ class MainActivity : ComponentActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
-        if (intent.getBooleanExtra("EXTRA_OPEN_WHITEBOARD", false)) {
-            boardViewModel.setScreenMode(BoardScreenMode.WHITEBOARD_CANVAS)
-        } else if (boardViewModel.uiState.value.isLocked || intent.getBooleanExtra("EXTRA_ENSURE_WALLPAPER", false)) {
-            // Jonli fon rejimini tiklash va dialoglarni yopish
+        if (boardViewModel.uiState.value.isLocked) {
             boardViewModel.setScreenMode(BoardScreenMode.STANDBY_LOCK)
             boardViewModel.closeAdminPinDialog()
             boardViewModel.closeSettingsDialog()
             applyKioskImmersive()
             enableKioskLockTask()
+        } else if (intent.getBooleanExtra("EXTRA_OPEN_WHITEBOARD", false)) {
+            boardViewModel.setScreenMode(BoardScreenMode.WHITEBOARD_CANVAS)
+        } else {
+            // Ochiq launcher rejimida Home tugmasi yoki suzuvchi taymer bosilganda asosiy launcher ekrani ochiladi
+            boardViewModel.setScreenMode(BoardScreenMode.UNLOCKED_DESKTOP)
         }
     }
 
@@ -125,6 +127,8 @@ class MainActivity : ComponentActivity() {
         if (boardViewModel.uiState.value.isLocked) {
             applyKioskImmersive()
             enableKioskLockTask()
+        } else {
+            showSystemBars()
         }
     }
 
@@ -228,7 +232,11 @@ class MainActivity : ComponentActivity() {
         }
         lastBringToFrontTime = now
 
-        applyKioskImmersive()
+        if (boardViewModel.uiState.value.isLocked) {
+            applyKioskImmersive()
+        } else {
+            showSystemBars()
+        }
 
         try {
             // Taskni tizim darajasida eng oldingi o'ringa (foreground) olib chiqish
@@ -265,6 +273,14 @@ class MainActivity : ComponentActivity() {
             insetsController.hide(WindowInsetsCompat.Type.systemBars())
             insetsController.systemBarsBehavior =
                 WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+        }
+    }
+
+    private fun showSystemBars() {
+        val w = window ?: return
+        w.decorView.post {
+            val insetsController = WindowCompat.getInsetsController(w, w.decorView)
+            insetsController.show(WindowInsetsCompat.Type.systemBars())
         }
     }
 }

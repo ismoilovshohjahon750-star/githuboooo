@@ -67,6 +67,7 @@ class TelegramBotManager(
         }
 
         activeToken = cleanToken
+        registerBotCommands(cleanToken, scope)
 
         pollingJob = scope.launch(Dispatchers.IO) {
             isPollingActive = true
@@ -104,12 +105,12 @@ class TelegramBotManager(
                         } else {
                             val code = response.code
                             if (code == 409) {
-                                lastStatusMessage = "Boshqa bot nusxasi faol (409). Kutilmoqda..."
+                                lastStatusMessage = "Boşqa bot nusxasi faol (409). Kutilmoqda..."
                                 delay(3000L)
                                 return@use
                             }
                             lastStatusMessage = if (code == 401 || code == 404) {
-                                "Bot tokeni noto'g'ri (Xato $code)"
+                                "Bot tokeni notōḡri (Xato $code)"
                             } else {
                                 "Tarmoq holati: $code"
                             }
@@ -181,7 +182,7 @@ class TelegramBotManager(
             } else if (user.isNotBlank()) {
                 append("@$user")
             } else {
-                append("O'qituvchi")
+                append("Ōqituvçi")
             }
         }
 
@@ -212,28 +213,48 @@ class TelegramBotManager(
 
         val cleanText = text.replace(Regex("[\\p{So}\\p{Cn}]"), "").trim()
 
-        val menuButtons = setOf(
+        val legacyMenuButtons = setOf(
             "Darsni boshlash (45 daqiqa)",
             "Doskani yopish",
             "Holatni tekshirish",
             "10 daqiqa qo'shish",
-            "Xonalar",
             "Xona qo'shish",
             "O'qituvchilar",
             "O'qituvchi qo'shish",
             "Kirish jurnali",
-            "IT Adminlar",
             "IT Admin qo'shish"
         )
+        val menuButtons = setOf(
+            "Darsni boşlaş (45 daqiqa)",
+            "Doskani yopiş",
+            "Holatni tekşiriş",
+            "10 daqiqa qōşiş",
+            "Xonalar",
+            "Xona qōşiş",
+            "Ōqituvçilar",
+            "Ōqituvçi qōşiş",
+            "Kiriş jurnali",
+            "IT Adminlar",
+            "IT Admin qōşiş"
+        ) + legacyMenuButtons
         val isCommandOrMenu = cleanText.startsWith("/") || cleanText.startsWith("cmd_") || menuButtons.contains(cleanText)
 
         if (isCommandOrMenu && awaitingRoomSetupForChat.containsKey(chatId)) {
             awaitingRoomSetupForChat.remove(chatId)
         }
 
+        if (legacyMenuButtons.contains(cleanText)) {
+            sendMessage(
+                token = token,
+                chatId = chatId,
+                text = "Bot tugmalari yangi alifboga yangilandi.",
+                replyMarkup = buildMainKeyboard(isItAdmin, isSuperAdmin)
+            )
+        }
+
         // 2. Yangi doska uchun xona ma'lumotlarini qabul qilish (Suhbat holati)
         if (awaitingRoomSetupForChat.containsKey(chatId) && !isCommandOrMenu) {
-            if (cleanText.equals("Bekor qilish", ignoreCase = true)) {
+            if (cleanText.equals("Bekor qiliş", ignoreCase = true) || cleanText.equals("Bekor qilish", ignoreCase = true)) {
                 awaitingRoomSetupForChat.remove(chatId)
                 sendWelcomeMenu(token, chatId, userDisplayName, isItAdmin, isSuperAdmin)
                 return
@@ -243,14 +264,14 @@ class TelegramBotManager(
                 sendMessage(
                     token = token,
                     chatId = chatId,
-                    text = "Xona nomi juda qisqa. Iltimos, to'liqroq yozing (masalan: <code>101-Fizika</code>) yoki <code>/cancel</code> bosing:"
+                    text = "Xona nomi juda qisqa. Iltimos, tōliqroq yozing (masalan: <code>101-Fizika</code>) yoki <code>/cancel</code> bosing:"
                 )
                 return
             }
             val targetMac = awaitingRoomSetupForChat.remove(chatId) ?: ""
             if (targetMac.isNotBlank()) {
                 accessControl.addRoom(targetMac, roomName, userDisplayName)
-                accessControl.logAccess(userId, userDisplayName, "Doska ro'yxatdan o'tkazildi: $roomName ($targetMac)")
+                accessControl.logAccess(userId, userDisplayName, "Doska rōyxatdan ōtkazildi: $roomName ($targetMac)")
                 withContext(Dispatchers.Main) {
                     LessonSessionManager.onBoardRegisteredFromBot?.invoke(targetMac, roomName)
                 }
@@ -258,14 +279,14 @@ class TelegramBotManager(
                     token = token,
                     chatId = chatId,
                     text = """
-                        <b>Doska muvaffaqiyatli tizimga qo'shildi!</b>
+                        <b>Doska muvaffaqiyatli tizimga qōşildi!</b>
                         
                         Xona nomi: <b>$roomName</b>
                         Apparat MAC: <code>$targetMac</code>
-                        Ro'yxatdan o'tkazgan: <b>$userDisplayName</b>
+                        Rōyxatdan ōtkazgan: <b>$userDisplayName</b>
                         Vaqt: <code>${accessControl.getFormattedNow()}</code>
                         
-                        Doska avtomatik faollashtirildi va tizimga ulandi!
+                        Doska avtomatik faollaştirildi va tizimga ulandi!
                     """.trimIndent()
                 )
                 return
@@ -278,6 +299,17 @@ class TelegramBotManager(
                 sendWelcomeMenu(token, chatId, userDisplayName, isItAdmin, isSuperAdmin)
             }
 
+            // Cancel current flow & refresh keyboard
+            cleanText.startsWith("/cancel") || cleanText.equals("Bekor qiliş", ignoreCase = true) || cleanText.equals("Bekor qilish", ignoreCase = true) -> {
+                awaitingRoomSetupForChat.remove(chatId)
+                sendMessage(
+                    token = token,
+                    chatId = chatId,
+                    text = "Joriy amal bekor qilindi. Boşqaruv menyusi yangilandi.",
+                    replyMarkup = buildMainKeyboard(isItAdmin, isSuperAdmin)
+                )
+            }
+
             // --- NEW BOARD SETUP CALLBACK ---
             cleanText.startsWith("cmd_setup_board:") -> {
                 val targetMac = cleanText.removePrefix("cmd_setup_board:").trim()
@@ -286,11 +318,11 @@ class TelegramBotManager(
                     token = token,
                     chatId = chatId,
                     text = """
-                        <b>Xona nomini kiritish:</b>
+                        <b>Xona nomini kiritiş:</b>
                         
                         Apparat MAC manzili: <code>$targetMac</code>
                         
-                        Iltimos, ushbu doska o'rnatilgan xona nomini xabar ko'rinishida yuboring:
+                        Iltimos, uşbu doska ōrnatilgan xona nomini xabar kōrinişida yuboring:
                         <i>(Masalan: <code>101-Fizika xonasi</code> yoki <code>204-Tarix xonasi</code>)</i>
                     """.trimIndent()
                 )
@@ -304,7 +336,7 @@ class TelegramBotManager(
 
                 lastActiveChatId = chatId
                 activeLessonRoomId = targetRoomId
-                accessControl.logAccess(userId, userDisplayName, "Dars boshlandi: $roomDisplay (45 daqiqa)")
+                accessControl.logAccess(userId, userDisplayName, "Dars boşlandi: $roomDisplay (45 daqiqa)")
                 withContext(Dispatchers.Main) {
                     onUnlockRequested(userDisplayName, 45, targetRoomId)
                 }
@@ -312,17 +344,17 @@ class TelegramBotManager(
                     token = token,
                     chatId = chatId,
                     text = """
-                        <b>86" Interaktiv Doska ochildi!</b>
+                        <b>86" Interaktiv Doska oçildi!</b>
                         
                         Xona: <b>$roomDisplay</b> (<code>$targetRoomId</code>)
-                        O'qituvchi: <b>$userDisplayName</b>
+                        Ōqituvçi: <b>$userDisplayName</b>
                         Telegram ID: <code>$userId</code>
                         Dars davomiyligi: <b>45 daqiqa</b>
                         Vaqt: <code>${accessControl.getFormattedNow()}</code>
                         
-                        <i>Doskadan erkin foydalanishingiz mumkin. Chizish, veb-brauzer va barcha ilovalar faol.</i>
+                        <i>Doskadan erkin foydalanişingiz mumkin. Çiziş, veb-brauzer va barça ilovalar faol.</i>
                         
-                        <b>Darsni yakunlash va doskani yopish uchun tugmani bosing:</b>
+                        <b>Darsni yakunlaş va doskani yopiş uçun tugmani bosing:</b>
                     """.trimIndent(),
                     replyMarkup = buildActiveLessonInlineKeyboard(targetRoomId)
                 )
@@ -337,19 +369,19 @@ class TelegramBotManager(
                 }
                 val isAll = targetRoomId == "ALL"
                 val roomObj = accessControl.getRooms().find { it.id.equals(targetRoomId, ignoreCase = true) }
-                val roomDisplay = if (isAll) "Barcha xonalar" else (roomObj?.name ?: targetRoomId)
+                val roomDisplay = if (isAll) "Barça xonalar" else (roomObj?.name ?: targetRoomId)
 
                 sendMessage(
                     token = token,
                     chatId = chatId,
                     text = """
-                        <b>Doskani qulflashni tasdiqlash</b>
+                        <b>Doskani qulflaşni tasdiqlaş</b>
                         
                         Tanlangan xona: <b>$roomDisplay</b>
                         Doska ID: <code>$targetRoomId</code>
-                        Mas'ul: <b>$userDisplayName</b>
+                        Mas’ul: <b>$userDisplayName</b>
                         
-                        Ushbu doskani qulflab, jonli fon (Wallpaper) rejimiga o'tkazish uchun quyidagi tugmani bosing:
+                        Uşbu doskani qulflab, jonli fon (Wallpaper) rejimiga ōtkaziş uçun quyidagi tugmani bosing:
                     """.trimIndent(),
                     replyMarkup = buildConfirmLockInlineKeyboard(targetRoomId)
                 )
@@ -360,10 +392,10 @@ class TelegramBotManager(
                 val targetRoomId = cleanText.removePrefix("cmd_do_lock:").trim().uppercase()
                 val isAll = targetRoomId == "ALL"
                 val roomObj = accessControl.getRooms().find { it.id.equals(targetRoomId, ignoreCase = true) }
-                val roomDisplay = if (isAll) "Barcha xonalar" else (roomObj?.name ?: targetRoomId)
+                val roomDisplay = if (isAll) "Barça xonalar" else (roomObj?.name ?: targetRoomId)
 
                 activeLessonRoomId = ""
-                accessControl.logAccess(userId, userDisplayName, "Doska qulflanadi: $roomDisplay")
+                accessControl.logAccess(userId, userDisplayName, "Doska qulflandi: $roomDisplay")
                 withContext(Dispatchers.Main) {
                     onLockRequested(targetRoomId)
                 }
@@ -371,13 +403,13 @@ class TelegramBotManager(
                     token = token,
                     chatId = chatId,
                     text = """
-                        <b>Doska qulflanadi!</b>
+                        <b>Doska qulflandi!</b>
                         
                         Xona: <b>$roomDisplay</b>
-                        Mas'ul: <b>$userDisplayName</b>
+                        Mas’ul: <b>$userDisplayName</b>
                         Vaqt: <code>${accessControl.getFormattedNow()}</code>
                         
-                        Jonli fon (Wallpaper) va soat ekrani avtomatik ochildi.
+                        Jonli fon (Wallpaper) va soat ekrani avtomatik oçildi.
                     """.trimIndent(),
                     replyMarkup = buildStandbyInlineKeyboard()
                 )
@@ -388,23 +420,30 @@ class TelegramBotManager(
                 sendMessage(
                     token = token,
                     chatId = chatId,
-                    text = "Doskani qulflash bekor qilindi.",
+                    text = "Doskani qulflaş bekor qilindi.",
                     replyMarkup = buildStandbyInlineKeyboard()
                 )
             }
 
             // --- GENERAL UNLOCK REQUEST ---
-            cleanText.contains("Darsni boshlash", ignoreCase = true)
+            cleanText.contains("Darsni boşlaş", ignoreCase = true)
+                    || cleanText.contains("Darsni boshlash", ignoreCase = true)
+                    || cleanText.contains("Dars boşlaş", ignoreCase = true)
                     || cleanText.contains("Dars boshlash", ignoreCase = true)
+                    || cleanText.contains("45 daqiqalik darsni boşlaş", ignoreCase = true)
                     || cleanText.contains("45 daqiqalik darsni boshlash", ignoreCase = true)
+                    || cleanText.equals("Oçiş", ignoreCase = true)
                     || cleanText.equals("Ochish", ignoreCase = true)
                     || cleanText.equals("Unlock", ignoreCase = true)
                     || cleanText.startsWith("/unlock", ignoreCase = true)
                     || cleanText.startsWith("/start_lesson", ignoreCase = true)
                     || cleanText.startsWith("/ochish", ignoreCase = true)
+                    || cleanText.startsWith("/oçiş", ignoreCase = true)
                     || cleanText.startsWith("/open", ignoreCase = true)
                     || cleanText.equals("unlock", ignoreCase = true)
+                    || cleanText.equals("oçiş", ignoreCase = true)
                     || cleanText.equals("ochish", ignoreCase = true)
+                    || cleanText.equals("oç", ignoreCase = true)
                     || cleanText.equals("och", ignoreCase = true)
                     || cleanText.equals("open", ignoreCase = true)
                     || text == "cmd_unlock" -> {
@@ -421,7 +460,7 @@ class TelegramBotManager(
                     val targetRoomId = matchedRoom.id
                     lastActiveChatId = chatId
                     activeLessonRoomId = targetRoomId
-                    accessControl.logAccess(userId, userDisplayName, "Dars boshlandi: ${matchedRoom.name} (45 daqiqa)")
+                    accessControl.logAccess(userId, userDisplayName, "Dars boşlandi: ${matchedRoom.name} (45 daqiqa)")
                     withContext(Dispatchers.Main) {
                         onUnlockRequested(userDisplayName, 45, targetRoomId)
                     }
@@ -429,15 +468,15 @@ class TelegramBotManager(
                         token = token,
                         chatId = chatId,
                         text = """
-                            <b>86" Interaktiv Doska ochildi!</b>
+                            <b>86" Interaktiv Doska oçildi!</b>
                             
                             Xona: <b>${matchedRoom.name}</b> (<code>$targetRoomId</code>)
-                            O'qituvchi: <b>$userDisplayName</b>
+                            Ōqituvçi: <b>$userDisplayName</b>
                             Telegram ID: <code>$userId</code>
                             Dars davomiyligi: <b>45 daqiqa</b>
                             Vaqt: <code>${accessControl.getFormattedNow()}</code>
                             
-                            <i>Doskadan erkin foydalanishingiz mumkin.</i>
+                            <i>Doskadan erkin foydalanişingiz mumkin.</i>
                         """.trimIndent(),
                         replyMarkup = buildActiveLessonInlineKeyboard(targetRoomId)
                     )
@@ -445,7 +484,7 @@ class TelegramBotManager(
                     // Agar xonalar hali kiritilmagan bo'lsa, umumiy rejimda doska ochiladi
                     lastActiveChatId = chatId
                     activeLessonRoomId = "ALL"
-                    accessControl.logAccess(userId, userDisplayName, "Dars boshlandi (45 daqiqa)")
+                    accessControl.logAccess(userId, userDisplayName, "Dars boşlandi (45 daqiqa)")
                     withContext(Dispatchers.Main) {
                         onUnlockRequested(userDisplayName, 45, "ALL")
                     }
@@ -453,15 +492,15 @@ class TelegramBotManager(
                         token = token,
                         chatId = chatId,
                         text = """
-                            <b>86" Interaktiv Doska ochildi!</b>
+                            <b>86" Interaktiv Doska oçildi!</b>
                             
-                            O'qituvchi: <b>$userDisplayName</b>
+                            Ōqituvçi: <b>$userDisplayName</b>
                             Telegram ID: <code>$userId</code>
                             Dars davomiyligi: <b>45 daqiqa</b>
                             Vaqt: <code>${accessControl.getFormattedNow()}</code>
                             
-                            <i>Doskadan erkin foydalanishingiz mumkin.</i>
-                            <i>Eslatma: Hozircha alohida xonalar kiritilmagan. Admin yoki IT Adminlar /add_room orqali xona qo'shishi mumkin.</i>
+                            <i>Doskadan erkin foydalanişingiz mumkin.</i>
+                            <i>Eslatma: Hozirça alohida xonalar kiritilmagan. Admin yoki IT Adminlar /add_room orqali xona qōşişi mumkin.</i>
                         """.trimIndent(),
                         replyMarkup = buildActiveLessonInlineKeyboard("ALL")
                     )
@@ -470,7 +509,7 @@ class TelegramBotManager(
                     val singleRoom = rooms.first()
                     lastActiveChatId = chatId
                     activeLessonRoomId = singleRoom.id
-                    accessControl.logAccess(userId, userDisplayName, "Dars boshlandi: ${singleRoom.name} (45 daqiqa)")
+                    accessControl.logAccess(userId, userDisplayName, "Dars boşlandi: ${singleRoom.name} (45 daqiqa)")
                     withContext(Dispatchers.Main) {
                         onUnlockRequested(userDisplayName, 45, singleRoom.id)
                     }
@@ -478,15 +517,15 @@ class TelegramBotManager(
                         token = token,
                         chatId = chatId,
                         text = """
-                            <b>86" Interaktiv Doska ochildi!</b>
+                            <b>86" Interaktiv Doska oçildi!</b>
                             
                             Xona: <b>${singleRoom.name}</b> (<code>${singleRoom.id}</code>)
-                            O'qituvchi: <b>$userDisplayName</b>
+                            Ōqituvçi: <b>$userDisplayName</b>
                             Telegram ID: <code>$userId</code>
                             Dars davomiyligi: <b>45 daqiqa</b>
                             Vaqt: <code>${accessControl.getFormattedNow()}</code>
                             
-                            <i>Doskadan erkin foydalanishingiz mumkin.</i>
+                            <i>Doskadan erkin foydalanişingiz mumkin.</i>
                         """.trimIndent(),
                         replyMarkup = buildActiveLessonInlineKeyboard(singleRoom.id)
                     )
@@ -496,9 +535,9 @@ class TelegramBotManager(
                         token = token,
                         chatId = chatId,
                         text = """
-                            <b>Qaysi xonadagi doskani ochmoqchisiz?</b>
+                            <b>Qaysi xonadagi doskani oçmoqçisiz?</b>
                             
-                            Iltimos, dars o'tadigan xonangizni tanlang:
+                            Iltimos, dars ōtadigan xonangizni tanlang:
                         """.trimIndent(),
                         replyMarkup = buildRoomSelectionInlineKeyboard(rooms, "cmd_room_unlock", includeAll = false)
                     )
@@ -506,10 +545,15 @@ class TelegramBotManager(
             }
 
             // --- GENERAL LOCK REQUEST ---
-            cleanText.contains("Doskani qulflash", ignoreCase = true)
+            cleanText.contains("Doskani qulflaş", ignoreCase = true)
+                    || cleanText.contains("Doskani qulflash", ignoreCase = true)
+                    || cleanText.contains("Qulflaş", ignoreCase = true)
                     || cleanText.contains("Qulflash", ignoreCase = true)
+                    || cleanText.contains("Bloklaş", ignoreCase = true)
                     || cleanText.contains("Bloklash", ignoreCase = true)
+                    || cleanText.contains("Quluflaş", ignoreCase = true)
                     || cleanText.contains("Quluflash", ignoreCase = true)
+                    || cleanText.contains("Yopiş", ignoreCase = true)
                     || cleanText.contains("Yopish", ignoreCase = true)
                     || cleanText.equals("Lock", ignoreCase = true)
                     || cleanText.equals("Block", ignoreCase = true)
@@ -532,6 +576,7 @@ class TelegramBotManager(
                     || cleanText.equals("qulufla", ignoreCase = true)
                     || cleanText.equals("qulflay", ignoreCase = true)
                     || cleanText.equals("quluflay", ignoreCase = true)
+                    || cleanText.equals("yopiş", ignoreCase = true)
                     || cleanText.equals("yopish", ignoreCase = true)
                     || cleanText.equals("yop", ignoreCase = true)
                     || cleanText.equals("yopilsin", ignoreCase = true)
@@ -561,12 +606,12 @@ class TelegramBotManager(
                         token = token,
                         chatId = chatId,
                         text = """
-                            <b>Doskani qulflashni tasdiqlash</b>
+                            <b>Doskani qulflaşni tasdiqlaş</b>
                             
                             Xona: <b>${matchedRoom.name}</b> (<code>${matchedRoom.id}</code>)
-                            Mas'ul: <b>$userDisplayName</b>
+                            Mas’ul: <b>$userDisplayName</b>
                             
-                            Doskani qulflash uchun quyidagi tugmani bosing:
+                            Doskani qulflaş uçun quyidagi tugmani bosing:
                         """.trimIndent(),
                         replyMarkup = buildConfirmLockInlineKeyboard(matchedRoom.id)
                     )
@@ -575,10 +620,10 @@ class TelegramBotManager(
                         token = token,
                         chatId = chatId,
                         text = """
-                            <b>Doskani qulflashni tasdiqlash</b>
+                            <b>Doskani qulflaşni tasdiqlaş</b>
                             
-                            Hozircha tizimda alohida xonalar qo'shilmagan.
-                            Doskani qulflash uchun quyidagi tugmani bosing:
+                            Hozirça tizimda alohida xonalar qōşilmagan.
+                            Doskani qulflaş uçun quyidagi tugmani bosing:
                         """.trimIndent(),
                         replyMarkup = buildConfirmLockInlineKeyboard("ALL")
                     )
@@ -587,9 +632,9 @@ class TelegramBotManager(
                         token = token,
                         chatId = chatId,
                         text = """
-                            <b>Qaysi xonadagi doskani yopmoqchisiz?</b>
+                            <b>Qaysi xonadagi doskani yopmoqçisiz?</b>
                             
-                            Iltimos, darsni yakunlash va doskani qulflash uchun kerakli xonani tanlang:
+                            Iltimos, darsni yakunlaş va doskani qulflaş uçun kerakli xonani tanlang:
                         """.trimIndent(),
                         replyMarkup = buildRoomSelectionInlineKeyboard(rooms, "cmd_room_lock", includeAll = true)
                     )
@@ -597,12 +642,13 @@ class TelegramBotManager(
             }
 
             // Extend 10 minutes
-            cleanText.contains("10 daqiqa qo'shish", ignoreCase = true)
+            cleanText.contains("10 daqiqa qōşiş", ignoreCase = true)
+                    || cleanText.contains("10 daqiqa qo'shish", ignoreCase = true)
                     || cleanText.contains("10 daqiqa", ignoreCase = true)
                     || cleanText.startsWith("/extend", ignoreCase = true)
                     || cleanText.equals("extend", ignoreCase = true)
                     || text == "cmd_extend" -> {
-                accessControl.logAccess(userId, userDisplayName, "10 daqiqa qo'shildi")
+                accessControl.logAccess(userId, userDisplayName, "10 daqiqa qōşildi")
                 withContext(Dispatchers.Main) {
                     onExtendRequested(10)
                 }
@@ -612,29 +658,35 @@ class TelegramBotManager(
                     text = """
                         <b>Dars vaqti 10 daqiqaga uzaytirildi!</b>
                         Vaqt: <code>${accessControl.getFormattedNow()}</code>
-                    """.trimIndent()
+                    """.trimIndent(),
+                    replyMarkup = buildMainKeyboard(isItAdmin, isSuperAdmin)
                 )
             }
 
             // Status info
             cleanText.contains("Qolgan vaqt", ignoreCase = true)
+                    || cleanText.contains("Holatni tekşiriş", ignoreCase = true)
                     || cleanText.contains("Holatni tekshirish", ignoreCase = true)
                     || cleanText.contains("Doska holati", ignoreCase = true)
                     || cleanText.startsWith("/status")
                     || text == "cmd_status" -> {
-                accessControl.logAccess(userId, userDisplayName, "Holat ko'rildi")
+                accessControl.logAccess(userId, userDisplayName, "Holat kōrildi")
                 val statusText = withContext(Dispatchers.Main) { getStatusInfo() }
                 sendMessage(
                     token = token,
                     chatId = chatId,
-                    text = "<b>Doska holati:</b>\n$statusText\nVaqt: <code>${accessControl.getFormattedNow()}</code>"
+                    text = "<b>Doska holati:</b>\n$statusText\nVaqt: <code>${accessControl.getFormattedNow()}</code>",
+                    replyMarkup = buildMainKeyboard(isItAdmin, isSuperAdmin)
                 )
             }
 
             // --- ROOM MANAGEMENT: Add Room (Super Admin & IT Admin ONLY) ---
-            cleanText.startsWith("/add_room") || cleanText.startsWith("/register_board") || cleanText.equals("Xona qo'shish", ignoreCase = true) -> {
+            cleanText.startsWith("/add_room")
+                    || cleanText.startsWith("/register_board")
+                    || cleanText.equals("Xona qōşiş", ignoreCase = true)
+                    || cleanText.equals("Xona qo'shish", ignoreCase = true) -> {
                 if (!isItAdmin) {
-                    sendMessage(token, chatId, "Bu amal faqat Super Admin va IT Adminlar uchun ruxsat etilgan.")
+                    sendMessage(token, chatId, "Bu amal faqat Super Admin va IT Adminlar uçun ruxsat etilgan.")
                     return
                 }
 
@@ -649,7 +701,7 @@ class TelegramBotManager(
 
                 if (roomId.isNotBlank() && roomName.isNotBlank()) {
                     accessControl.addRoom(roomId, roomName, userDisplayName)
-                    accessControl.logAccess(userId, userDisplayName, "Xona qo'shildi: $roomName ($roomId)")
+                    accessControl.logAccess(userId, userDisplayName, "Xona qōşildi: $roomName ($roomId)")
                     withContext(Dispatchers.Main) {
                         LessonSessionManager.onBoardRegisteredFromBot?.invoke(roomId, roomName)
                     }
@@ -657,14 +709,14 @@ class TelegramBotManager(
                         token = token,
                         chatId = chatId,
                         text = """
-                            <b>Yangi xona muvaffaqiyatli qo'shildi!</b>
+                            <b>Yangi xona muvaffaqiyatli qōşildi!</b>
                             
                             Xona nomi: <b>$roomName</b>
                             Xona ID / MAC: <code>$roomId</code>
-                            Mas'ul: <b>$userDisplayName</b>
+                            Mas’ul: <b>$userDisplayName</b>
                             Vaqt: <code>${accessControl.getFormattedNow()}</code>
                             
-                            Doska avtomatik faollashtirildi va tizimga ulandi.
+                            Doska avtomatik faollaştirildi va tizimga ulandi.
                         """.trimIndent()
                     )
                 } else {
@@ -672,7 +724,7 @@ class TelegramBotManager(
                         token = token,
                         chatId = chatId,
                         text = """
-                            <b>Yangi xona qo'shish yo'riqnomasi:</b>
+                            <b>Yangi xona qōşiş yōriqnomasi:</b>
                             
                             Quyidagi formatda buyruq yuboring:
                             <code>/add_room &lt;XONA_ID&gt; &lt;XONA_NOMI&gt;</code>
@@ -681,51 +733,56 @@ class TelegramBotManager(
                             <code>/add_room 103-XONA 103-Fizika xonasi</code>
                             <code>/add_room 204-XONA 204-Tarix xonasi</code>
                             
-                            <i>Eslatma: Xona ID raqami doska ilovasidagi "Qurilma ID" bilan bir xil bo'lishi lozim.</i>
+                            <i>Eslatma: Xona ID raqami doska ilovasidagi "Qurilma ID" bilan bir xil bōlişi lozim.</i>
                         """.trimIndent()
                     )
                 }
             }
 
             // --- ROOM MANAGEMENT: List Rooms (Super Admin & IT Admin ONLY) ---
-            cleanText.startsWith("/rooms") || cleanText.equals("Xonalar", ignoreCase = true) || cleanText.equals("Xonalar ro'yxati", ignoreCase = true) -> {
+            cleanText.startsWith("/rooms")
+                    || cleanText.equals("Xonalar", ignoreCase = true)
+                    || cleanText.equals("Xonalar rōyxati", ignoreCase = true)
+                    || cleanText.equals("Xonalar ro'yxati", ignoreCase = true) -> {
                 if (!isItAdmin) {
-                    sendMessage(token, chatId, "Bu amal faqat Super Admin va IT Adminlar uchun ruxsat etilgan.")
+                    sendMessage(token, chatId, "Bu amal faqat Super Admin va IT Adminlar uçun ruxsat etilgan.")
                     return
                 }
 
                 val rooms = accessControl.getRooms()
+                val mainKb = buildMainKeyboard(isItAdmin, isSuperAdmin)
                 if (rooms.isEmpty()) {
                     sendMessage(
                         token = token,
                         chatId = chatId,
                         text = """
-                            <b>Hozircha birorta ham xona qo'shilmagan.</b>
+                            <b>Hozirça birorta ham xona qōşilmagan.</b>
                             
-                            Yangi xona qo'shish uchun:
+                            Yangi xona qōşiş uçun:
                             <code>/add_room XONA-1 1-Informatika xonasi</code>
-                        """.trimIndent()
+                        """.trimIndent(),
+                        replyMarkup = mainKb
                     )
                 } else {
                     val msg = buildString {
-                        append("<b>Ro'yxatdan o'tgan xonalar (${rooms.size} ta):</b>\n\n")
+                        append("<b>Rōyxatdan ōtgan xonalar (${rooms.size} ta):</b>\n\n")
                         rooms.forEachIndexed { index, r ->
                             append("${index + 1}. <b>${r.name}</b>\n")
                             append("   ID: <code>${r.id}</code>\n")
-                            append("   Qo'shgan: ${r.addedBy}\n")
+                            append("   Qōşgan: ${r.addedBy}\n")
                             append("   Vaqt: <code>${r.addedAt}</code>\n")
-                            append("   O'chirish: <code>/del_room ${r.id}</code>\n\n")
+                            append("   Ōçiriş: <code>/del_room ${r.id}</code>\n\n")
                         }
-                        append("Yangi qo'shish: <code>/add_room &lt;ID&gt; &lt;Nomi&gt;</code>")
+                        append("Yangi qōşiş: <code>/add_room &lt;ID&gt; &lt;Nomi&gt;</code>")
                     }
-                    sendMessage(token, chatId, msg)
+                    sendMessage(token, chatId, msg, mainKb)
                 }
             }
 
             // --- ROOM MANAGEMENT: Delete Room (Super Admin & IT Admin ONLY) ---
             cleanText.startsWith("/del_room") -> {
                 if (!isItAdmin) {
-                    sendMessage(token, chatId, "Bu amal faqat Super Admin va IT Adminlar uchun ruxsat etilgan.")
+                    sendMessage(token, chatId, "Bu amal faqat Super Admin va IT Adminlar uçun ruxsat etilgan.")
                     return
                 }
 
@@ -733,10 +790,10 @@ class TelegramBotManager(
                 if (targetId.isNotBlank()) {
                     val removed = accessControl.removeRoom(targetId)
                     if (removed) {
-                        accessControl.logAccess(userId, userDisplayName, "Xona o'chirildi: $targetId")
-                        sendMessage(token, chatId, "Xona (<code>$targetId</code>) muvaffaqiyatli o'chirildi.")
+                        accessControl.logAccess(userId, userDisplayName, "Xona ōçirildi: $targetId")
+                        sendMessage(token, chatId, "Xona (<code>$targetId</code>) muvaffaqiyatli ōçirildi.")
                     } else {
-                        sendMessage(token, chatId, "Xona (<code>$targetId</code>) ro'yxatda topilmadi.")
+                        sendMessage(token, chatId, "Xona (<code>$targetId</code>) rōyxatda topilmadi.")
                     }
                 } else {
                     sendMessage(token, chatId, "Format: <code>/del_room &lt;XONA_ID&gt;</code>")
@@ -744,9 +801,11 @@ class TelegramBotManager(
             }
 
             // --- ADMIN CAPABILITY: Add new teacher ---
-            cleanText.startsWith("/add_teacher") || cleanText.contains("O'qituvchi qo'shish", ignoreCase = true) -> {
+            cleanText.startsWith("/add_teacher")
+                    || cleanText.contains("Ōqituvçi qōşiş", ignoreCase = true)
+                    || cleanText.contains("O'qituvchi qo'shish", ignoreCase = true) -> {
                 if (!isItAdmin) {
-                    sendMessage(token, chatId, "Bu amal faqat Super Admin va IT Adminlar uchun ruxsat etilgan.")
+                    sendMessage(token, chatId, "Bu amal faqat Super Admin va IT Adminlar uçun ruxsat etilgan.")
                     return
                 }
 
@@ -755,21 +814,21 @@ class TelegramBotManager(
                 val targetName = parts.getOrNull(1)?.trim() ?: ""
 
                 if (targetId != null) {
-                    val finalName = targetName.ifBlank { "O'qituvchi ($targetId)" }
+                    val finalName = targetName.ifBlank { "Ōqituvçi ($targetId)" }
                     accessControl.addTeacher(targetId, finalName)
-                    accessControl.logAccess(userId, userDisplayName, "O'qituvchi qo'shildi: $finalName (ID: $targetId)")
+                    accessControl.logAccess(userId, userDisplayName, "Ōqituvçi qōşildi: $finalName (ID: $targetId)")
 
                     sendMessage(
                         token = token,
                         chatId = chatId,
                         text = """
-                            <b>Yangi o'qituvchi muvaffaqiyatli qo'shildi!</b>
+                            <b>Yangi ōqituvçi muvaffaqiyatli qōşildi!</b>
                             
                             Ism: <b>$finalName</b>
                             Telegram ID: <code>$targetId</code>
-                            Qo'shilgan vaqt: <code>${accessControl.getFormattedNow()}</code>
+                            Qōşilgan vaqt: <code>${accessControl.getFormattedNow()}</code>
                             
-                            Endi bu o'qituvchi doskani ochish uchun botdan foydalana oladi.
+                            Endi bu ōqituvçi doskani oçiş uçun botdan foydalana oladi.
                         """.trimIndent()
                     )
                 } else {
@@ -777,7 +836,7 @@ class TelegramBotManager(
                         token = token,
                         chatId = chatId,
                         text = """
-                            <b>Yangi o'qituvchi qo'shish yo'riqnomasi:</b>
+                            <b>Yangi ōqituvçi qōşiş yōriqnomasi:</b>
                             
                             Quyidagi formatda buyruq yuboring:
                             <code>/add_teacher &lt;Telegram_ID&gt; &lt;Ism Familiya&gt;</code>
@@ -785,49 +844,55 @@ class TelegramBotManager(
                             <i>Misol:</i>
                             <code>/add_teacher 123456789 Jasur Rahim</code>
                             
-                            <i>O'qituvchi o'z Telegram ID raqamini @userinfobot orqali bilib olishi mumkin.</i>
+                            <i>Ōqituvçi ōz Telegram ID raqamini @userinfobot orqali bilib olişi mumkin.</i>
                         """.trimIndent()
                     )
                 }
             }
 
             // --- ADMIN CAPABILITY: List teachers ---
-            cleanText.startsWith("/teachers") || cleanText.equals("O'qituvchilar", ignoreCase = true) || cleanText.equals("O'qituvchilar ro'yxati", ignoreCase = true) -> {
+            cleanText.startsWith("/teachers")
+                    || cleanText.equals("Ōqituvçilar", ignoreCase = true)
+                    || cleanText.equals("O'qituvchilar", ignoreCase = true)
+                    || cleanText.equals("Ōqituvçilar rōyxati", ignoreCase = true)
+                    || cleanText.equals("O'qituvchilar ro'yxati", ignoreCase = true) -> {
                 if (!isItAdmin) {
-                    sendMessage(token, chatId, "Bu amal faqat Super Admin va IT Adminlar uchun ruxsat etilgan.")
+                    sendMessage(token, chatId, "Bu amal faqat Super Admin va IT Adminlar uçun ruxsat etilgan.")
                     return
                 }
 
                 val teachers = accessControl.getTeachers()
+                val mainKb = buildMainKeyboard(isItAdmin, isSuperAdmin)
                 if (teachers.isEmpty()) {
                     sendMessage(
                         token = token,
                         chatId = chatId,
                         text = """
-                            <b>Hozircha ro'yxatdan o'tgan o'qituvchilar yo'q.</b>
+                            <b>Hozirça rōyxatdan ōtgan ōqituvçilar yōq.</b>
                             
-                            Yangi o'qituvchi qo'shish uchun:
+                            Yangi ōqituvçi qōşiş uçun:
                             <code>/add_teacher &lt;Telegram_ID&gt; &lt;Ism&gt;</code>
-                        """.trimIndent()
+                        """.trimIndent(),
+                        replyMarkup = mainKb
                     )
                 } else {
                     val msg = buildString {
-                        append("<b>Ruxsat berilgan o'qituvchilar (${teachers.size} ta):</b>\n\n")
+                        append("<b>Ruxsat berilgan ōqituvçilar (${teachers.size} ta):</b>\n\n")
                         teachers.forEachIndexed { index, t ->
                             append("${index + 1}. <b>${t.name}</b>\n")
                             append("   ID: <code>${t.id}</code>\n")
-                            append("   Qo'shildi: <code>${t.addedAt}</code>\n")
-                            append("   O'chirish: <code>/del_teacher ${t.id}</code>\n\n")
+                            append("   Qōşildi: <code>${t.addedAt}</code>\n")
+                            append("   Ōçiriş: <code>/del_teacher ${t.id}</code>\n\n")
                         }
                     }
-                    sendMessage(token, chatId, msg)
+                    sendMessage(token, chatId, msg, mainKb)
                 }
             }
 
             // --- ADMIN CAPABILITY: Remove teacher ---
             cleanText.startsWith("/del_teacher") -> {
                 if (!isItAdmin) {
-                    sendMessage(token, chatId, "Bu amal faqat Super Admin va IT Adminlar uchun ruxsat etilgan.")
+                    sendMessage(token, chatId, "Bu amal faqat Super Admin va IT Adminlar uçun ruxsat etilgan.")
                     return
                 }
 
@@ -835,45 +900,50 @@ class TelegramBotManager(
                 if (targetId != null) {
                     val removed = accessControl.removeTeacher(targetId)
                     if (removed) {
-                        accessControl.logAccess(userId, userDisplayName, "O'qituvchi o'chirildi (ID: $targetId)")
-                        sendMessage(token, chatId, "O'qituvchi (ID: <code>$targetId</code>) muvaffaqiyatli o'chirildi.")
+                        accessControl.logAccess(userId, userDisplayName, "Ōqituvçi ōçirildi (ID: $targetId)")
+                        sendMessage(token, chatId, "Ōqituvçi (ID: <code>$targetId</code>) muvaffaqiyatli ōçirildi.")
                     } else {
-                        sendMessage(token, chatId, "O'qituvchi (ID: <code>$targetId</code>) ro'yxatda topilmadi.")
+                        sendMessage(token, chatId, "Ōqituvçi (ID: <code>$targetId</code>) rōyxatda topilmadi.")
                     }
                 } else {
-                    sendMessage(token, chatId, "O'chirish uchun: <code>/del_teacher &lt;Telegram_ID&gt;</code>")
+                    sendMessage(token, chatId, "Ōçiriş uçun: <code>/del_teacher &lt;Telegram_ID&gt;</code>")
                 }
             }
 
             // --- ADMIN CAPABILITY: Access Logging (precise timestamp hh:mm:ss/dd/mm/yyyy) ---
-            cleanText.startsWith("/logs") || cleanText.contains("Kirish jurnali", ignoreCase = true) -> {
+            cleanText.startsWith("/logs")
+                    || cleanText.contains("Kiriş jurnali", ignoreCase = true)
+                    || cleanText.contains("Kirish jurnali", ignoreCase = true) -> {
                 if (!isItAdmin) {
-                    sendMessage(token, chatId, "Bu amal faqat Super Admin va IT Adminlar uchun ruxsat etilgan.")
+                    sendMessage(token, chatId, "Bu amal faqat Super Admin va IT Adminlar uçun ruxsat etilgan.")
                     return
                 }
 
                 val logs = accessControl.getAccessLogs().take(20)
+                val mainKb = buildMainKeyboard(isItAdmin, isSuperAdmin)
                 if (logs.isEmpty()) {
-                    sendMessage(token, chatId, "<b>Hozircha tizimga kirish jurnali bo'sh.</b>")
+                    sendMessage(token, chatId, "<b>Hozirça tizimga kiriş jurnali bōş.</b>", mainKb)
                 } else {
                     val msg = buildString {
-                        append("<b>Tizimga kirish jurnali (Access Logs):</b>\n")
+                        append("<b>Tizimga kiriş jurnali (Access Logs):</b>\n")
                         append("<i>Format: hh:mm:ss/dd/mm/yyyy</i>\n\n")
                         logs.forEachIndexed { index, l ->
                             append("${index + 1}. Vaqt: <code>${l.timestamp}</code>\n")
-                            append("   Foydalanuvchi: <b>${l.userName}</b> [${l.role}]\n")
+                            append("   Foydalanuvçi: <b>${l.userName}</b> [${l.role}]\n")
                             append("   ID: <code>${l.userId}</code>\n")
                             append("   Amal: <i>${l.action}</i>\n\n")
                         }
                     }
-                    sendMessage(token, chatId, msg)
+                    sendMessage(token, chatId, msg, mainKb)
                 }
             }
 
             // --- SUPER ADMIN CAPABILITY: Add / Remove IT Admins ---
-            cleanText.startsWith("/add_admin") || cleanText.contains("IT Admin qo'shish", ignoreCase = true) -> {
+            cleanText.startsWith("/add_admin")
+                    || cleanText.contains("IT Admin qōşiş", ignoreCase = true)
+                    || cleanText.contains("IT Admin qo'shish", ignoreCase = true) -> {
                 if (!isSuperAdmin) {
-                    sendMessage(token, chatId, "Bu amal faqat Bosh Super Admin (ID: ${AccessControlManager.SUPER_ADMIN_ID}) uchun.")
+                    sendMessage(token, chatId, "Bu amal faqat Boş Super Admin (ID: ${AccessControlManager.SUPER_ADMIN_ID}) uçun.")
                     return
                 }
 
@@ -896,7 +966,7 @@ class TelegramBotManager(
                             Telegram ID: <code>$targetId</code>
                             Tayinlangan vaqt: <code>${accessControl.getFormattedNow()}</code>
                             
-                            <i>Ushbu foydalanuvchi endi xonalar va o'qituvchilarni boshqarish, jurnallarni ko'rish huquqiga ega.</i>
+                            <i>Uşbu foydalanuvçi endi xonalar va ōqituvçilarni boşqariş, jurnallarni kōriş huquqiga ega.</i>
                         """.trimIndent()
                     )
                 } else {
@@ -904,7 +974,7 @@ class TelegramBotManager(
                         token = token,
                         chatId = chatId,
                         text = """
-                            <b>Yangi IT Admin tayinlash yo'riqnomasi:</b>
+                            <b>Yangi IT Admin tayinlaş yōriqnomasi:</b>
                             
                             Quyidagi buyruqni nusxalab yuboring:
                             <code>/add_admin &lt;Telegram_ID&gt; &lt;Ism Familiya&gt;</code>
@@ -918,17 +988,17 @@ class TelegramBotManager(
 
             cleanText.startsWith("/del_admin") -> {
                 if (!isSuperAdmin) {
-                    sendMessage(token, chatId, "Bu amal faqat Bosh Super Admin uchun.")
+                    sendMessage(token, chatId, "Bu amal faqat Boş Super Admin uçun.")
                     return
                 }
                 val targetId = cleanText.removePrefix("/del_admin").trim().toLongOrNull()
                 if (targetId != null) {
                     val removed = accessControl.removeItAdmin(targetId)
                     if (removed) {
-                        accessControl.logAccess(userId, userDisplayName, "IT Admin o'chirildi (ID: $targetId)")
-                        sendMessage(token, chatId, "IT Admin (ID: <code>$targetId</code>) muvaffaqiyatli o'chirildi.")
+                        accessControl.logAccess(userId, userDisplayName, "IT Admin ōçirildi (ID: $targetId)")
+                        sendMessage(token, chatId, "IT Admin (ID: <code>$targetId</code>) muvaffaqiyatli ōçirildi.")
                     } else {
-                        sendMessage(token, chatId, "IT Admin (ID: <code>$targetId</code>) ro'yxatda topilmadi.")
+                        sendMessage(token, chatId, "IT Admin (ID: <code>$targetId</code>) rōyxatda topilmadi.")
                     }
                 } else {
                     sendMessage(token, chatId, "Format: <code>/del_admin &lt;Telegram_ID&gt;</code>")
@@ -937,33 +1007,112 @@ class TelegramBotManager(
 
             cleanText.startsWith("/admins") || cleanText.equals("IT Adminlar", ignoreCase = true) -> {
                 if (!isSuperAdmin) {
-                    sendMessage(token, chatId, "Bu amal faqat Bosh Super Admin uchun.")
+                    sendMessage(token, chatId, "Bu amal faqat Boş Super Admin uçun.")
                     return
                 }
                 val admins = accessControl.getItAdmins()
                 val msg = buildString {
-                    append("<b>Tizim Administratorlari bo'limi:</b>\n\n")
-                    append("<b>Asosiy Super Admin:</b> <code>${AccessControlManager.SUPER_ADMIN_ID}</code>\n\n")
+                    append("<b>Tizim Administratorlari bōlimi:</b>\n\n")
+                    append("<b>Boş Super Admin:</b> <code>${AccessControlManager.SUPER_ADMIN_ID}</code>\n\n")
                     if (admins.isEmpty()) {
-                        append("<i>Hozircha qo'shimcha IT Adminlar tayinlanmagan.</i>\n\n")
-                        append("Qo'shish uchun: <code>/add_admin 8223415949 Husniddin</code>")
+                        append("<i>Hozirça qōşimça IT Adminlar tayinlanmagan.</i>\n\n")
+                        append("Qōşiş uçun: <code>/add_admin 8223415949 Husniddin</code>")
                     } else {
                         append("<b>Tayinlangan IT Adminlar (${admins.size} ta):</b>\n")
                         admins.forEachIndexed { index, a ->
                             append("${index + 1}. <b>${a.name}</b>\n")
                             append("   Telegram ID: <code>${a.id}</code>\n")
                             append("   Tayinlangan: <code>${a.addedAt}</code>\n")
-                            append("   O'chirish: <code>/del_admin ${a.id}</code>\n\n")
+                            append("   Ōçiriş: <code>/del_admin ${a.id}</code>\n\n")
                         }
-                        append("Yangi qo'shish: <code>/add_admin &lt;ID&gt; &lt;Ism&gt;</code>")
+                        append("Yangi qōşiş: <code>/add_admin &lt;ID&gt; &lt;Ism&gt;</code>")
                     }
                 }
-                sendMessage(token, chatId, msg)
+                sendMessage(token, chatId, msg, buildMainKeyboard(isItAdmin, isSuperAdmin))
             }
 
             else -> {
                 sendWelcomeMenu(token, chatId, userDisplayName, isItAdmin, isSuperAdmin)
             }
+        }
+    }
+
+    private fun registerBotCommands(token: String, scope: CoroutineScope) {
+        scope.launch(Dispatchers.IO) {
+            try {
+                val commands = JSONArray().apply {
+                    val items = listOf(
+                        "start" to "Boşqaruv markazini oçiş",
+                        "status" to "Doskalar rōyxati va holati",
+                        "unlock" to "Darsni boşlaş (Doskani oçiş)",
+                        "lock" to "Doskani qulflaş",
+                        "extend" to "Dars vaqtiga +10 daqiqa qōşiş",
+                        "rooms" to "Xonalar rōyxati (Admin)",
+                        "add_room" to "Yangi xona qōşiş (Admin)",
+                        "teachers" to "Ōqituvçilar rōyxati (Admin)",
+                        "admins" to "IT Adminlar boşqaruvi (Super Admin)",
+                        "logs" to "Kiriş jurnali (Admin)",
+                        "cancel" to "Joriy amalni bekor qiliş"
+                    )
+                    items.forEach { (cmd, desc) ->
+                        put(JSONObject().apply {
+                            put("command", cmd)
+                            put("description", desc)
+                        })
+                    }
+                }
+                val payload = JSONObject().apply {
+                    put("commands", commands)
+                }
+                val mediaType = "application/json; charset=utf-8".toMediaType()
+                val requestBody = payload.toString().toRequestBody(mediaType)
+                val request = Request.Builder()
+                    .url("https://api.telegram.org/bot$token/setMyCommands")
+                    .post(requestBody)
+                    .build()
+                client.newCall(request).execute().close()
+            } catch (_: Exception) {}
+        }
+    }
+
+    private fun buildMainKeyboard(isItAdmin: Boolean, isSuperAdmin: Boolean): JSONObject {
+        val keyboardArray = JSONArray().apply {
+            put(JSONArray().apply {
+                put("Darsni boşlaş (45 daqiqa)")
+                put("Doskani yopiş")
+            })
+            put(JSONArray().apply {
+                put("Holatni tekşiriş")
+                put("10 daqiqa qōşiş")
+            })
+
+            if (isItAdmin) {
+                put(JSONArray().apply {
+                    put("Xonalar")
+                    put("Xona qōşiş")
+                })
+                put(JSONArray().apply {
+                    put("Ōqituvçilar")
+                    put("Ōqituvçi qōşiş")
+                })
+                put(JSONArray().apply {
+                    put("Kiriş jurnali")
+                    if (isSuperAdmin) {
+                        put("IT Adminlar")
+                    }
+                })
+                if (isSuperAdmin) {
+                    put(JSONArray().apply {
+                        put("IT Admin qōşiş")
+                    })
+                }
+            }
+        }
+
+        return JSONObject().apply {
+            put("keyboard", keyboardArray)
+            put("resize_keyboard", true)
+            put("one_time_keyboard", false)
         }
     }
 
@@ -975,60 +1124,21 @@ class TelegramBotManager(
         isSuperAdmin: Boolean
     ) {
         val roleBadge = when {
-            isSuperAdmin -> "Super Admin"
+            isSuperAdmin -> "Boş Super Admin"
             isItAdmin -> "IT Admin"
-            else -> "O'qituvchi"
+            else -> "Ōqituvçi"
         }
 
         val welcomeText = """
             <b>Assalomu alaykum, $displayName!</b>
             
             Sizning maqomingiz: <b>$roleBadge</b>
-            Bu <b>86" 4K UHD Interaktiv Doska</b> boshqaruv boti.
+            Bu <b>86" 4K UHD Interaktiv Doska</b> boşqaruv boti.
             
             Kerakli amalni tanlang:
         """.trimIndent()
 
-        val keyboardArray = JSONArray().apply {
-            put(JSONArray().apply {
-                put("Darsni boshlash (45 daqiqa)")
-                put("Doskani yopish")
-            })
-            put(JSONArray().apply {
-                put("Holatni tekshirish")
-                put("10 daqiqa qo'shish")
-            })
-
-            // Admin buttons: Xonalar va o'qituvchilar boshqaruvi
-            if (isItAdmin) {
-                put(JSONArray().apply {
-                    put("Xonalar")
-                    put("Xona qo'shish")
-                })
-                put(JSONArray().apply {
-                    put("O'qituvchilar")
-                    put("O'qituvchi qo'shish")
-                })
-                put(JSONArray().apply {
-                    put("Kirish jurnali")
-                    if (isSuperAdmin) {
-                        put("IT Adminlar")
-                    }
-                })
-                if (isSuperAdmin) {
-                    put(JSONArray().apply {
-                        put("IT Admin qo'shish")
-                    })
-                }
-            }
-        }
-
-        val keyboard = JSONObject().apply {
-            put("keyboard", keyboardArray)
-            put("resize_keyboard", true)
-            put("one_time_keyboard", false)
-        }
-
+        val keyboard = buildMainKeyboard(isItAdmin, isSuperAdmin)
         sendMessage(token, chatId, welcomeText, keyboard)
     }
 
@@ -1072,13 +1182,13 @@ class TelegramBotManager(
             val rows = JSONArray().apply {
                 put(JSONArray().apply {
                     put(JSONObject().apply {
-                        put("text", "Xona ma'lumotlarini kiritish")
+                        put("text", "Xona ma’lumotlarini kiritiş")
                         put("callback_data", "cmd_setup_board:$macAddress")
                     })
                 })
                 put(JSONArray().apply {
                     put(JSONObject().apply {
-                        put("text", "Holatni tekshirish")
+                        put("text", "Holatni tekşiriş")
                         put("callback_data", "cmd_status")
                     })
                 })
@@ -1092,7 +1202,7 @@ class TelegramBotManager(
             Apparat MAC manzili: <code>$macAddress</code>
             Qurilma ID: <code>$androidId</code>
             
-            Ushbu yangi doska o'rnatilgan xona ma'lumotlarini kiriting.
+            Uşbu yangi doska ōrnatilgan xona ma’lumotlarini kiriting.
             Quyidagi tugmani bosing va xona nomini yuboring:
         """.trimIndent()
 
@@ -1118,7 +1228,7 @@ class TelegramBotManager(
         if (includeAll) {
             rows.put(JSONArray().apply {
                 put(JSONObject().apply {
-                    put("text", "Barcha doskalarni qulflash")
+                    put("text", "Barça doskalarni qulflaş")
                     put("callback_data", "$actionPrefix:ALL")
                 })
             })
@@ -1132,13 +1242,13 @@ class TelegramBotManager(
         val rows = JSONArray().apply {
             put(JSONArray().apply {
                 put(JSONObject().apply {
-                    put("text", "Doskani qulflash")
+                    put("text", "Doskani qulflaş")
                     put("callback_data", "cmd_do_lock:$targetRoomId")
                 })
             })
             put(JSONArray().apply {
                 put(JSONObject().apply {
-                    put("text", "Bekor qilish")
+                    put("text", "Bekor qiliş")
                     put("callback_data", "cmd_cancel_lock")
                 })
             })
@@ -1153,13 +1263,13 @@ class TelegramBotManager(
         val rows = JSONArray().apply {
             put(JSONArray().apply {
                 put(JSONObject().apply {
-                    put("text", "Doskani yopish")
+                    put("text", "Doskani yopiş")
                     put("callback_data", lockCallback)
                 })
             })
             put(JSONArray().apply {
                 put(JSONObject().apply {
-                    put("text", "10 daqiqa qo'shish")
+                    put("text", "10 daqiqa qōşiş")
                     put("callback_data", "cmd_extend")
                 })
                 put(JSONObject().apply {
@@ -1177,7 +1287,7 @@ class TelegramBotManager(
         val rows = JSONArray().apply {
             put(JSONArray().apply {
                 put(JSONObject().apply {
-                    put("text", "45 daqiqalik darsni boshlash")
+                    put("text", "45 daqiqalik darsni boşlaş")
                     put("callback_data", "cmd_unlock")
                 })
             })
@@ -1224,7 +1334,7 @@ class TelegramBotManager(
                 text = """
                     <b>45 daqiqalik dars vaqti tugadi!</b>
                     
-                    Doska avtomatik ravishda qulflanadi va kutish rejimiga o'tkazildi.
+                    Doska avtomatik ravişda qulflanadi va kutiş rejimiga ōtkazildi.
                     Vaqt: <code>${accessControl.getFormattedNow()}</code>
                 """.trimIndent()
             )
@@ -1238,8 +1348,8 @@ class TelegramBotManager(
             .removeSurrounding("\"")
             .removeSurrounding("'")
 
-        if (clean.isBlank()) return@withContext Pair(false, "Token bo'sh bo'lmasligi kerak")
-        if (!clean.contains(":")) return@withContext Pair(false, "Token formati noto'g'ri (123456:ABC... bo'lishi kerak)")
+        if (clean.isBlank()) return@withContext Pair(false, "Token bōş bōlmasligi kerak")
+        if (!clean.contains(":")) return@withContext Pair(false, "Token formati notōḡri (123456:ABC... bōlişi kerak)")
         try {
             val url = "https://api.telegram.org/bot$clean/getMe"
             val request = Request.Builder().url(url).build()
@@ -1254,7 +1364,7 @@ class TelegramBotManager(
                         return@withContext Pair(true, "@$botUsername ($botFirstName)")
                     }
                 }
-                return@withContext Pair(false, "Token noto'g'ri yoki bot topilmadi (HTTP ${resp.code})")
+                return@withContext Pair(false, "Token notōḡri yoki bot topilmadi (HTTP ${resp.code})")
             }
         } catch (e: Exception) {
             return@withContext Pair(false, "Tarmoq xatosi: ${e.localizedMessage}")

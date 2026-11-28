@@ -36,12 +36,12 @@ class AccessControlManager(context: Context) {
 
     companion object {
         const val SUPER_ADMIN_ID = 8453381252L
-        const val SUPER_ADMIN_NAME = "Primary Super Admin"
+        const val SUPER_ADMIN_NAME = "Boş Super Admin"
         const val DEFAULT_IT_ADMIN_ID = 8223415949L
         const val DEFAULT_IT_ADMIN_NAME = "Husniddin"
 
         const val REJECTION_MESSAGE =
-            "Kechirasiz, sizda ushbu botdan foydalanish huquqi yo'q. Ruxsat olish uchun maktab ma'muriyati yoki IT adminga murojaat qiling."
+            "Keçirasiz, sizda uşbu botdan foydalaniş huquqi yōq. Ruxsat oliş uçun maktab ma’muriyati yoki IT adminga murojaat qiling."
 
         private const val KEY_IT_ADMINS = "key_it_admins_json"
         private const val KEY_TEACHERS = "key_teachers_json"
@@ -81,8 +81,8 @@ class AccessControlManager(context: Context) {
         return when {
             isSuperAdmin(userId) -> "Super Admin"
             isItAdmin(userId) -> "IT Admin"
-            isTeacher(userId) -> "O'qituvchi"
-            else -> "Noma'lum"
+            isTeacher(userId) -> "Ōqituvçi"
+            else -> "Noma’lum"
         }
     }
 
@@ -92,7 +92,7 @@ class AccessControlManager(context: Context) {
         if (itAdmin != null) return itAdmin.name
         val teacher = getTeachers().find { it.id == userId }
         if (teacher != null) return teacher.name
-        return fallback.ifBlank { "Foydalanuvchi ($userId)" }
+        return fallback.ifBlank { "Foydalanuvçi ($userId)" }
     }
 
     // --- Teacher Management ---
@@ -121,7 +121,7 @@ class AccessControlManager(context: Context) {
     fun addTeacher(id: Long, name: String): Boolean {
         val teachers = getTeachers().toMutableList()
         teachers.removeAll { it.id == id }
-        val resolvedName = name.trim().ifBlank { "O'qituvchi ($id)" }
+        val resolvedName = name.trim().ifBlank { "Ōqituvçi ($id)" }
         teachers.add(0, AuthorizedUser(id, resolvedName, "TEACHER", getFormattedNow()))
         return saveTeachers(teachers)
     }

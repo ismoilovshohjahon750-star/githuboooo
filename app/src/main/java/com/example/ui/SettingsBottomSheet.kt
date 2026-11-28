@@ -163,7 +163,7 @@ fun SettingsBottomSheet(
                 )
                 Spacer(modifier = Modifier.width(10.dp))
                 Text(
-                    text = "Jonli Fon (Live Wallpaper) oʻrnatish",
+                    text = "Jonli Fon (Live Wallpaper) ōrnatiş",
                     fontWeight = FontWeight.Bold,
                     fontSize = 15.sp
                 )
@@ -173,8 +173,8 @@ fun SettingsBottomSheet(
 
             // Keep Screen Awake Toggle
             SettingsToggleCard(
-                title = "Ekran oʻchib qolmasligi",
-                description = "Ilova ochiq turganda telefon ekrani aslo oʻchmaydi va uxlamaydi (stol soati sifatida juda qulay)",
+                title = "Ekran ōçib qolmasligi",
+                description = "Ilova oçiq turganda telefon ekrani aslo ōçmaydi va uxlamaydi (stol soati sifatida juda qulay)",
                 icon = Icons.Default.WbSunny,
                 checked = keepScreenOn,
                 onCheckedChange = { checked ->
@@ -188,8 +188,8 @@ fun SettingsBottomSheet(
 
             // Drag Clock / Touch polyfill mode
             SettingsToggleCard(
-                title = "Soatni surish rejimi (Drag Mode)",
-                description = "Saytdagi soat va vidjetlarni xuddi kompyuterdagidek barmogʻingiz bilan istalgan joyga surish imkoniyati",
+                title = "Soatni suriş rejimi (Drag Mode)",
+                description = "Saytdagi soat va vidjetlarni xuddi kompyuterdagidek barmoḡingiz bilan istalgan joyga suriş imkoniyati",
                 icon = Icons.Default.OpenWith,
                 checked = touchDragMode,
                 onCheckedChange = { checked ->
@@ -204,7 +204,7 @@ fun SettingsBottomSheet(
             // PC / Desktop View Toggle
             SettingsToggleCard(
                 title = "Kompyuter (PC / Desktop) rejimi",
-                description = "Saytni kompyuter brauzeri sifatida ochish (agar soat dastlab PC uchun moʻljallangan boʻlsa)",
+                description = "Saytni kompyuter brauzeri sifatida oçiş (agar soat dastlab PC uçun mōljallangan bōlsa)",
                 icon = Icons.Default.Computer,
                 checked = isDesktopMode,
                 onCheckedChange = { checked ->
@@ -218,8 +218,8 @@ fun SettingsBottomSheet(
 
             // Native Draggable Clock Overlay Toggle
             SettingsToggleCard(
-                title = "Mustaqil suzuvchi soat vidjeti",
-                description = "Ekran ustida erkin suriladigan, neon uslubidagi jonli raqamli soat va sana vidjetini koʻrsatish",
+                title = "Mustaqil suzuvçi soat vidjeti",
+                description = "Ekran ustida erkin suriladigan, neon uslubidagi jonli raqamli soat va sana vidjetini kōrsatiş",
                 icon = Icons.Default.DragHandle,
                 checked = enableOverlayClock,
                 onCheckedChange = { checked ->
@@ -253,7 +253,7 @@ fun SettingsBottomSheet(
                         )
                         Spacer(modifier = Modifier.width(8.dp))
                         Text(
-                            text = "Masshtab (Zoom / Scale)",
+                            text = "Masştab (Zoom / Scale)",
                             fontWeight = FontWeight.SemiBold,
                             color = TextPrimary,
                             fontSize = 15.sp
@@ -268,7 +268,7 @@ fun SettingsBottomSheet(
                 }
 
                 Text(
-                    text = "Fon va soat oʻlchamini telefon ekraniga moslashtiring",
+                    text = "Fon va soat ōlçamini telefon ekraniga moslaştiring",
                     color = TextSecondary,
                     fontSize = 12.sp,
                     modifier = Modifier.padding(top = 4.dp, bottom = 8.dp)
@@ -329,7 +329,7 @@ fun SettingsBottomSheet(
                 }
 
                 Text(
-                    text = "Stol soati sifatida turganda batareyani tejash va koʻzni asrash",
+                    text = "Stol soati sifatida turganda batareyani tejaş va kōzni asraş",
                     color = TextSecondary,
                     fontSize = 12.sp,
                     modifier = Modifier.padding(top = 4.dp, bottom = 8.dp)
@@ -370,7 +370,7 @@ fun SettingsBottomSheet(
                     )
                     Spacer(modifier = Modifier.width(8.dp))
                     Text(
-                        text = "Ekran yoʻnalishi",
+                        text = "Ekran yōnalişi",
                         fontWeight = FontWeight.SemiBold,
                         color = TextPrimary,
                         fontSize = 15.sp
@@ -378,7 +378,7 @@ fun SettingsBottomSheet(
                 }
 
                 Text(
-                    text = "Telefon stendida yotiq (albom) yoki tik holatda ishlatish",
+                    text = "Telefon stendida yotiq (albom) yoki tik holatda işlatiş",
                     color = TextSecondary,
                     fontSize = 12.sp,
                     modifier = Modifier.padding(top = 4.dp, bottom = 10.dp)
@@ -475,7 +475,7 @@ fun SettingsBottomSheet(
                     ) {
                         Icon(imageVector = Icons.Default.RestartAlt, contentDescription = null, modifier = Modifier.size(16.dp))
                         Spacer(modifier = Modifier.width(6.dp))
-                        Text("Asliga qaytarish", fontSize = 12.sp)
+                        Text("Asliga qaytariş", fontSize = 12.sp)
                     }
 
                     Button(
@@ -486,7 +486,7 @@ fun SettingsBottomSheet(
                         shape = RoundedCornerShape(8.dp),
                         modifier = Modifier.weight(1f)
                     ) {
-                        Text("Saqlash", fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                        Text("Saqlaş", fontWeight = FontWeight.Bold, fontSize = 12.sp)
                     }
                 }
             }
@@ -507,7 +507,7 @@ fun SettingsBottomSheet(
             ) {
                 Icon(imageVector = Icons.Default.DeleteSweep, contentDescription = null, modifier = Modifier.size(18.dp))
                 Spacer(modifier = Modifier.width(8.dp))
-                Text("Keshni tozalash va qayta yuklash", fontSize = 14.sp)
+                Text("Keşni tozalaş va qayta yuklaş", fontSize = 14.sp)
             }
 
             Spacer(modifier = Modifier.height(30.dp))

@@ -114,7 +114,7 @@ fun AdminPinDialog(
                 )
 
                 Text(
-                    text = "Tizim sozlamalariga kirish uchun PIN kiriting (Standart: 1234).\nDoska faqat Telegram bot orqali ochiladi.",
+                    text = "Tizim sozlamalariga kiriş uçun PIN kiriting (Standart: 1234).\nDoska faqat Telegram bot orqali oçiladi.",
                     fontSize = 12.sp,
                     color = TextSecondary,
                     textAlign = TextAlign.Center,
@@ -139,7 +139,7 @@ fun AdminPinDialog(
 
                 if (isError) {
                     Text(
-                        text = "Noto'g'ri PIN kod!",
+                        text = "Notōḡri PIN kod!",
                         color = Color(0xFFEF4444),
                         fontSize = 12.sp,
                         fontWeight = FontWeight.Bold,
@@ -204,7 +204,7 @@ fun AdminPinDialog(
                         shape = RoundedCornerShape(10.dp),
                         modifier = Modifier.weight(1f)
                     ) {
-                        Text("Bekor qilish", fontSize = 12.sp)
+                        Text("Bekor qiliş", fontSize = 12.sp)
                     }
 
                     Button(
@@ -221,7 +221,7 @@ fun AdminPinDialog(
                     ) {
                         Icon(imageVector = Icons.Default.Settings, contentDescription = null, modifier = Modifier.size(16.dp))
                         Spacer(modifier = Modifier.width(6.dp))
-                        Text("Kirish", fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                        Text("Kiriş", fontWeight = FontWeight.Bold, fontSize = 13.sp)
                     }
                 }
             }
@@ -348,7 +348,7 @@ fun AdminSettingsDialog(
                     val tabs = listOf(
                         "Sozlamalar",
                         "Xonalar (${rooms.size})",
-                        "O'qituvchilar (${teachers.size})",
+                        "Ōqituvçilar (${teachers.size})",
                         "IT Adminlar (${itAdmins.size})",
                         "Jurnal (${accessLogs.size})"
                     )
@@ -399,7 +399,7 @@ fun AdminSettingsDialog(
                                     .verticalScroll(rememberScrollState())
                             ) {
                                 // 1. Ulanish usuli (Connection Mode) tanlash
-                                Text("Ulanish arxitekturasi:", fontWeight = FontWeight.Bold, fontSize = 13.sp, color = NeonCyan)
+                                Text("Ulaniş arxitekturasi:", fontWeight = FontWeight.Bold, fontSize = 13.sp, color = NeonCyan)
                                 Spacer(modifier = Modifier.height(4.dp))
                                 Row(
                                     horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -439,7 +439,7 @@ fun AdminSettingsDialog(
                                             }
                                             Spacer(modifier = Modifier.height(2.dp))
                                             Text(
-                                                text = "Ko'p doskalar uchun (Tavsiya)",
+                                                text = "Kōp doskalar uçun (Tavsiya)",
                                                 fontSize = 10.sp,
                                                 color = if (isRenderMode) Color(0xFF38BDF8) else TextSecondary
                                             )
@@ -472,7 +472,7 @@ fun AdminSettingsDialog(
                                                 )
                                                 Spacer(modifier = Modifier.width(6.dp))
                                                 Text(
-                                                    text = "To'g'ridan-to'g'ri Bot",
+                                                    text = "Tōḡridan-tōḡri Bot",
                                                     fontSize = 12.sp,
                                                     fontWeight = FontWeight.Bold,
                                                     color = if (isDirectMode) NeonGold else TextPrimary
@@ -480,7 +480,7 @@ fun AdminSettingsDialog(
                                             }
                                             Spacer(modifier = Modifier.height(2.dp))
                                             Text(
-                                                text = "Faqat 1 ta doska uchun",
+                                                text = "Faqat 1 ta doska uçun",
                                                 fontSize = 10.sp,
                                                 color = if (isDirectMode) NeonGold else TextSecondary
                                             )
@@ -536,7 +536,7 @@ fun AdminSettingsDialog(
                                                 CircularProgressIndicator(color = NeonCyan, modifier = Modifier.size(14.dp), strokeWidth = 2.dp)
                                                 Spacer(modifier = Modifier.width(6.dp))
                                             }
-                                            Text("Server aloqasini tekshirish", fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                                            Text("Server aloqasini tekşiriş", fontSize = 11.sp, fontWeight = FontWeight.Bold)
                                         }
 
                                         if (serverTestStatus != null) {
@@ -556,7 +556,7 @@ fun AdminSettingsDialog(
 
                                     Spacer(modifier = Modifier.height(6.dp))
                                     Text(
-                                        text = "Eslatma: Bot Render serverida 24/7 ishlaydi. 2 ta yoki undan ortiq doskaga o'rnatilganda Telegram bot to'qnashmaydi (409 xatosi chiqmaydi).",
+                                        text = "Eslatma: Bot Render serverida 24/7 işlaydi. 2 ta yoki undan ortiq doskaga ōrnatilganda Telegram bot tōqnaşmaydi (409 xatosi çiqmaydi).",
                                         fontSize = 11.sp,
                                         color = Color(0xFF94A3B8)
                                     )
@@ -606,7 +606,7 @@ fun AdminSettingsDialog(
                                                 CircularProgressIndicator(color = NeonCyan, modifier = Modifier.size(14.dp), strokeWidth = 2.dp)
                                                 Spacer(modifier = Modifier.width(6.dp))
                                             }
-                                            Text("Bot aloqasini tekshirish", fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                                            Text("Bot aloqasini tekşiriş", fontSize = 11.sp, fontWeight = FontWeight.Bold)
                                         }
 
                                         if (testStatus != null) {
@@ -667,7 +667,7 @@ fun AdminSettingsDialog(
 
                                 if (rooms.isNotEmpty()) {
                                     Spacer(modifier = Modifier.height(6.dp))
-                                    Text("Tezkor xona tanlash:", fontSize = 11.sp, color = TextSecondary)
+                                    Text("Tezkor xona tanlaş:", fontSize = 11.sp, color = TextSecondary)
                                     Spacer(modifier = Modifier.height(4.dp))
                                     Row(
                                         horizontalArrangement = Arrangement.spacedBy(6.dp),
@@ -718,7 +718,7 @@ fun AdminSettingsDialog(
                                                     color = NeonCyan
                                                 )
                                                 Text(
-                                                    text = "MAC'ni ID qilish",
+                                                    text = "MAC’ni ID qiliş",
                                                     fontSize = 10.sp,
                                                     fontWeight = FontWeight.Bold,
                                                     color = NeonGold,
@@ -812,7 +812,7 @@ fun AdminSettingsDialog(
                                     ) {
                                         Icon(imageVector = Icons.Default.Lock, contentDescription = null, modifier = Modifier.size(14.dp))
                                         Spacer(modifier = Modifier.width(4.dp))
-                                        Text("Kiosk qulflash", fontSize = 11.sp)
+                                        Text("Kiosk qulflaş", fontSize = 11.sp)
                                     }
                                 }
                             }
@@ -834,7 +834,7 @@ fun AdminSettingsDialog(
                                 ) {
                                     Column(modifier = Modifier.padding(14.dp)) {
                                         Text(
-                                            text = "Yangi xona qo'shish (Faqat Admin va IT Adminlar):",
+                                            text = "Yangi xona qōşiş (Faqat Admin va IT Adminlar):",
                                             fontWeight = FontWeight.Bold,
                                             fontSize = 13.sp,
                                             color = TextPrimary
@@ -857,7 +857,7 @@ fun AdminSettingsDialog(
                                                     color = NeonCyan
                                                 )
                                                 Text(
-                                                    text = "MAC'ni xona ID qilish",
+                                                    text = "MAC’ni xona ID qiliş",
                                                     fontSize = 10.sp,
                                                     fontWeight = FontWeight.Bold,
                                                     color = NeonGold,
@@ -920,7 +920,7 @@ fun AdminSettingsDialog(
                                                         onAddRoom(cleanId, cleanName)
                                                         newRoomIdText = ""
                                                         newRoomNameText = ""
-                                                        roomActionFeedback = "Muvaffaqiyatli qo'shildi: $cleanName"
+                                                        roomActionFeedback = "Muvaffaqiyatli qōşildi: $cleanName"
                                                     } else {
                                                         roomActionFeedback = "Xona ID va Nomini kiriting!"
                                                     }
@@ -929,7 +929,7 @@ fun AdminSettingsDialog(
                                                 shape = RoundedCornerShape(8.dp),
                                                 modifier = Modifier.height(48.dp)
                                             ) {
-                                                Text("Qo'shish", fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                                                Text("Qōşiş", fontWeight = FontWeight.Bold, fontSize = 12.sp)
                                             }
                                         }
 
@@ -953,7 +953,7 @@ fun AdminSettingsDialog(
                                     modifier = Modifier.fillMaxWidth()
                                 ) {
                                     Text(
-                                        text = "Ro'yxatdan o'tgan xonalar (${rooms.size}):",
+                                        text = "Rōyxatdan ōtgan xonalar (${rooms.size}):",
                                         fontWeight = FontWeight.Bold,
                                         fontSize = 13.sp,
                                         color = TextPrimary
@@ -966,7 +966,7 @@ fun AdminSettingsDialog(
                                             shape = RoundedCornerShape(8.dp),
                                             modifier = Modifier.height(30.dp)
                                         ) {
-                                            Text("Barchasini tozalash", fontSize = 10.sp)
+                                            Text("Barçasini tozalaş", fontSize = 10.sp)
                                         }
                                     }
                                 }
@@ -981,7 +981,7 @@ fun AdminSettingsDialog(
                                             .padding(vertical = 24.dp)
                                     ) {
                                         Text(
-                                            text = "Hozircha birorta ham xona qo'shilmagan.\nYuqoridagi forma orqali yoki Telegram botda /add_room buyrug'i bilan xona qo'shishingiz mumkin.",
+                                            text = "Hozirça birorta ham xona qōşilmagan.\nYuqoridagi forma orqali yoki Telegram botda /add_room buyruḡi bilan xona qōşişingiz mumkin.",
                                             color = TextSecondary,
                                             fontSize = 12.sp,
                                             textAlign = TextAlign.Center
@@ -1045,7 +1045,7 @@ fun AdminSettingsDialog(
                                                         }
                                                     }
                                                     Text(
-                                                        text = "Qo'shgan: ${room.addedBy}  •  Vaqt: ${room.addedAt}",
+                                                        text = "Qōşgan: ${room.addedBy}  •  Vaqt: ${room.addedAt}",
                                                         fontSize = 11.sp,
                                                         color = TextSecondary
                                                     )
@@ -1062,7 +1062,7 @@ fun AdminSettingsDialog(
                                                             shape = RoundedCornerShape(6.dp),
                                                             modifier = Modifier.height(30.dp)
                                                         ) {
-                                                            Text("Biriktirish", fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                                                            Text("Biriktiriş", fontSize = 10.sp, fontWeight = FontWeight.Bold)
                                                         }
                                                         Spacer(modifier = Modifier.width(6.dp))
                                                     }
@@ -1073,7 +1073,7 @@ fun AdminSettingsDialog(
                                                     ) {
                                                         Icon(
                                                             imageVector = Icons.Default.Delete,
-                                                            contentDescription = "O'chirish",
+                                                            contentDescription = "Ōçiriş",
                                                             tint = Color(0xFFEF4444),
                                                             modifier = Modifier.size(18.dp)
                                                         )
@@ -1105,7 +1105,7 @@ fun AdminSettingsDialog(
                                             Icon(imageVector = Icons.Default.PersonAdd, contentDescription = null, tint = NeonCyan, modifier = Modifier.size(18.dp))
                                             Spacer(modifier = Modifier.width(6.dp))
                                             Text(
-                                                text = "Yangi o'qituvchi qo'shish (Telegram ID orqali):",
+                                                text = "Yangi ōqituvçi qōşiş (Telegram ID orqali):",
                                                 fontWeight = FontWeight.Bold,
                                                 fontSize = 13.sp,
                                                 color = TextPrimary
@@ -1155,20 +1155,20 @@ fun AdminSettingsDialog(
                                                 onClick = {
                                                     val id = newTeacherIdText.toLongOrNull()
                                                     if (id != null && id > 0) {
-                                                        val name = newTeacherNameText.trim().ifBlank { "O'qituvchi ($id)" }
+                                                        val name = newTeacherNameText.trim().ifBlank { "Ōqituvçi ($id)" }
                                                         onAddTeacher(id, name)
                                                         newTeacherIdText = ""
                                                         newTeacherNameText = ""
-                                                        teacherActionFeedback = "Muvaffaqiyatli qo'shildi: $name"
+                                                        teacherActionFeedback = "Muvaffaqiyatli qōşildi: $name"
                                                     } else {
-                                                        teacherActionFeedback = "To'g'ri Telegram ID raqamini kiriting!"
+                                                        teacherActionFeedback = "Tōḡri Telegram ID raqamini kiriting!"
                                                     }
                                                 },
                                                 colors = ButtonDefaults.buttonColors(containerColor = NeonCyan, contentColor = DarkNavyBg),
                                                 shape = RoundedCornerShape(8.dp),
                                                 modifier = Modifier.height(48.dp)
                                             ) {
-                                                Text("Qo'shish", fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                                                Text("Qōşiş", fontWeight = FontWeight.Bold, fontSize = 12.sp)
                                             }
                                         }
 
@@ -1195,7 +1195,7 @@ fun AdminSettingsDialog(
                                         Icon(imageVector = Icons.Default.People, contentDescription = null, tint = NeonCyan, modifier = Modifier.size(16.dp))
                                         Spacer(modifier = Modifier.width(6.dp))
                                         Text(
-                                            text = "Ruxsat etilgan o'qituvchilar (${teachers.size}):",
+                                            text = "Ruxsat etilgan ōqituvçilar (${teachers.size}):",
                                             fontWeight = FontWeight.Bold,
                                             fontSize = 13.sp,
                                             color = TextPrimary
@@ -1213,7 +1213,7 @@ fun AdminSettingsDialog(
                                             .padding(vertical = 24.dp)
                                     ) {
                                         Text(
-                                            text = "Hozircha o'qituvchilar qo'shilmagan.\nYuqoridagi form orqali yoki Telegram botda /add_teacher buyrug'i bilan qo'shishingiz mumkin.",
+                                            text = "Hozirça ōqituvçilar qōşilmagan.\nYuqoridagi form orqali yoki Telegram botda /add_teacher buyruḡi bilan qōşişingiz mumkin.",
                                             fontSize = 12.sp,
                                             color = TextSecondary,
                                             textAlign = TextAlign.Center
@@ -1242,7 +1242,7 @@ fun AdminSettingsDialog(
                                                         color = TextPrimary
                                                     )
                                                     Text(
-                                                        text = "Telegram ID: ${teacher.id}  •  Qo'shilgan: ${teacher.addedAt}",
+                                                        text = "Telegram ID: ${teacher.id}  •  Qōşilgan: ${teacher.addedAt}",
                                                         fontSize = 11.sp,
                                                         color = TextSecondary
                                                     )
@@ -1254,7 +1254,7 @@ fun AdminSettingsDialog(
                                                 ) {
                                                     Icon(
                                                         imageVector = Icons.Default.Delete,
-                                                        contentDescription = "O'chirish",
+                                                        contentDescription = "Ōçiriş",
                                                         tint = Color(0xFFEF4444),
                                                         modifier = Modifier.size(18.dp)
                                                     )
@@ -1293,13 +1293,13 @@ fun AdminSettingsDialog(
                                         Spacer(modifier = Modifier.width(10.dp))
                                         Column {
                                             Text(
-                                                text = "Asosiy Bosh Super Admin: ${AccessControlManager.SUPER_ADMIN_ID}",
+                                                text = "Asosiy Boş Super Admin: ${AccessControlManager.SUPER_ADMIN_ID}",
                                                 fontSize = 13.sp,
                                                 fontWeight = FontWeight.Bold,
                                                 color = NeonGold
                                             )
                                             Text(
-                                                text = "Barcha tizim huquqlariga ega (o'chirib bo'lmaydi). Yangi IT Adminlarni tayinlay oladi.",
+                                                text = "Barça tizim huquqlariga ega (ōçirib bōlmaydi). Yangi IT Adminlarni tayinlay oladi.",
                                                 fontSize = 11.sp,
                                                 color = TextSecondary
                                             )
@@ -1318,13 +1318,13 @@ fun AdminSettingsDialog(
                                 ) {
                                     Column(modifier = Modifier.padding(14.dp)) {
                                         Text(
-                                            text = "Yangi IT Admin tayinlash:",
+                                            text = "Yangi IT Admin tayinlaş:",
                                             fontWeight = FontWeight.Bold,
                                             fontSize = 13.sp,
                                             color = NeonCyan
                                         )
                                         Text(
-                                            text = "IT Adminlar o'qituvchilarni qo'shish/o'chirish va doska monitoring qilish huquqiga ega bo'ladi.",
+                                            text = "IT Adminlar ōqituvçilarni qōşiş/ōçiriş va doska monitoring qiliş huquqiga ega bōladi.",
                                             fontSize = 11.sp,
                                             color = TextSecondary,
                                             modifier = Modifier.padding(top = 2.dp, bottom = 10.dp)
@@ -1377,14 +1377,14 @@ fun AdminSettingsDialog(
                                                         newItAdminNameText = ""
                                                         itAdminActionFeedback = "Muvaffaqiyatli tayinlandi: $name"
                                                     } else {
-                                                        itAdminActionFeedback = "To'g'ri Telegram ID raqamini kiriting!"
+                                                        itAdminActionFeedback = "Tōḡri Telegram ID raqamini kiriting!"
                                                     }
                                                 },
                                                 colors = ButtonDefaults.buttonColors(containerColor = NeonCyan, contentColor = DarkNavyBg),
                                                 shape = RoundedCornerShape(8.dp),
                                                 modifier = Modifier.height(48.dp).testTag("btn_add_it_admin")
                                             ) {
-                                                Text("Tayinlash", fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                                                Text("Tayinlaş", fontWeight = FontWeight.Bold, fontSize = 12.sp)
                                             }
                                         }
 
@@ -1395,7 +1395,7 @@ fun AdminSettingsDialog(
                                             verticalAlignment = Alignment.CenterVertically,
                                             horizontalArrangement = Arrangement.spacedBy(8.dp)
                                         ) {
-                                            Text("Tezkor qo'shish:", fontSize = 11.sp, color = TextSecondary)
+                                            Text("Tezkor qōşiş:", fontSize = 11.sp, color = TextSecondary)
                                             Button(
                                                 onClick = {
                                                     onAddItAdmin(8223415949L, "Husniddin")
@@ -1450,7 +1450,7 @@ fun AdminSettingsDialog(
                                             .padding(vertical = 24.dp)
                                     ) {
                                         Text(
-                                            text = "Hozircha qo'shimcha IT Adminlar tayinlanmagan.\nYuqoridagi forma orqali yoki Telegram botda /add_admin buyrug'i bilan tayinlang.",
+                                            text = "Hozirça qōşimça IT Adminlar tayinlanmagan.\nYuqoridagi forma orqali yoki Telegram botda /add_admin buyruḡi bilan tayinlang.",
                                             fontSize = 12.sp,
                                             color = TextSecondary,
                                             textAlign = TextAlign.Center
@@ -1501,7 +1501,7 @@ fun AdminSettingsDialog(
                                                 ) {
                                                     Icon(
                                                         imageVector = Icons.Default.Delete,
-                                                        contentDescription = "O'chirish",
+                                                        contentDescription = "Ōçiriş",
                                                         tint = Color(0xFFEF4444),
                                                         modifier = Modifier.size(18.dp)
                                                     )
@@ -1530,7 +1530,7 @@ fun AdminSettingsDialog(
                                             Icon(imageVector = Icons.Default.History, contentDescription = null, tint = NeonCyan, modifier = Modifier.size(18.dp))
                                             Spacer(modifier = Modifier.width(6.dp))
                                             Text(
-                                                text = "Kirish jurnali (Access Logs):",
+                                                text = "Kiriş jurnali (Access Logs):",
                                                 fontWeight = FontWeight.Bold,
                                                 fontSize = 13.sp,
                                                 color = TextPrimary
@@ -1551,7 +1551,7 @@ fun AdminSettingsDialog(
                                             shape = RoundedCornerShape(8.dp),
                                             modifier = Modifier.height(32.dp)
                                         ) {
-                                            Text("Tozalash", fontSize = 11.sp)
+                                            Text("Tozalaş", fontSize = 11.sp)
                                         }
                                     }
                                 }
@@ -1566,7 +1566,7 @@ fun AdminSettingsDialog(
                                             .padding(vertical = 32.dp)
                                     ) {
                                         Text(
-                                            text = "Hozircha kirish jurnali bo'sh.\nO'qituvchilar doskani ochganda, cho'zganda yoki qulflaganda bu yerda aniq vaqti (hh:mm:ss/dd/mm/yyyy) bilan qayd etiladi.",
+                                            text = "Hozirça kiriş jurnali bōş.\nŌqituvçilar doskani oçganda, çōzganda yoki qulflaganda bu yerda aniq vaqti (hh:mm:ss/dd/mm/yyyy) bilan qayd etiladi.",
                                             fontSize = 12.sp,
                                             color = TextSecondary,
                                             textAlign = TextAlign.Center
@@ -1655,7 +1655,7 @@ fun AdminSettingsDialog(
                         shape = RoundedCornerShape(10.dp),
                         modifier = Modifier.weight(1f)
                     ) {
-                        Text("Yopish")
+                        Text("Yopiş")
                     }
 
                     Button(
@@ -1677,7 +1677,7 @@ fun AdminSettingsDialog(
                         shape = RoundedCornerShape(10.dp),
                         modifier = Modifier.weight(1f)
                     ) {
-                        Text("Saqlash", fontWeight = FontWeight.Bold)
+                        Text("Saqlaş", fontWeight = FontWeight.Bold)
                     }
                 }
             }

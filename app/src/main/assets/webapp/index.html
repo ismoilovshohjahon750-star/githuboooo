@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>SmartBoard 86 — Markaziy Veb Boshqaruv</title>
+  <title>SmartBoard 86 — Markaziy Veb Boşqaruv</title>
   <style>
     :root {
       --bg: #0b1120;
@@ -857,26 +857,26 @@
         </div>
         <div>
           <div class="brand-title">SmartBoard 86</div>
-          <div class="brand-sub">Interaktiv doskalar boshqaruv veb-sayti</div>
+          <div class="brand-sub">Interaktiv doskalar boşqaruv veb-sayti</div>
         </div>
       </div>
 
       <div id="backendStatusBox" class="board-info-box" style="margin-bottom: 14px;">
-        <div class="board-info-row"><span>Server holati:</span><strong id="backendStatusText">Tekshirilmoqda...</strong></div>
+        <div class="board-info-row"><span>Server holati:</span><strong id="backendStatusText">Tekşirilmoqda...</strong></div>
       </div>
 
       <div id="loginError" class="alert-error hidden"></div>
 
       <form id="loginForm" onsubmit="handleLogin(event)">
         <div class="form-group">
-          <label class="form-label" for="loginUsername">Login (foydalanuvchi nomi)</label>
+          <label class="form-label" for="loginUsername">Login (foydalanuvçi nomi)</label>
           <input id="loginUsername" class="input" type="text" autocomplete="username" placeholder="Masalan: admin" required />
         </div>
         <div class="form-group">
           <label class="form-label" for="loginPassword">Parol</label>
           <div class="input-with-toggle">
             <input id="loginPassword" class="input" type="password" autocomplete="current-password" placeholder="Parolni kiriting" required />
-            <button type="button" class="toggle-pass-btn" onclick="togglePasswordVisibility('loginPassword')" aria-label="Parolni ko'rsatish">
+            <button type="button" class="toggle-pass-btn" onclick="togglePasswordVisibility('loginPassword')" aria-label="Parolni kōrsatiş">
               <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                 <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path>
                 <circle cx="12" cy="12" r="3"></circle>
@@ -885,7 +885,7 @@
           </div>
         </div>
         <button id="loginSubmitBtn" type="submit" class="btn btn-primary" style="width: 100%; margin-top: 6px;">
-          Tizimga kirish
+          Tizimga kiriş
         </button>
       </form>
     </div>
@@ -906,7 +906,7 @@
           </div>
           <div>
             <div class="brand-title" style="font-size: 16px;">SmartBoard 86</div>
-            <div class="brand-sub">Veb Boshqaruv</div>
+            <div class="brand-sub">Veb Boşqaruv</div>
           </div>
         </div>
 
@@ -933,7 +933,7 @@
               <path d="M23 21v-2a4 4 0 0 0-3-3.87"></path>
               <path d="M16 3.13a4 4 0 0 1 0 7.75"></path>
             </svg>
-            <span>Foydalanuvchilar</span>
+            <span>Foydalanuvçilar</span>
           </button>
           <button class="sidebar-btn admin-only hidden" data-tab="logs" onclick="switchTab('logs')">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
@@ -968,7 +968,7 @@
             <polyline points="16 17 21 12 16 7"></polyline>
             <line x1="21" y1="12" x2="9" y2="12"></line>
           </svg>
-          <span>Chiqish</span>
+          <span>Çiqiş</span>
         </button>
       </div>
     </aside>
@@ -992,24 +992,24 @@
         </div>
         <div style="display: flex; align-items: center; gap: 8px;">
           <span class="role-badge" id="mobileRoleBadge">...</span>
-          <button class="btn btn-secondary btn-sm" onclick="logout()" aria-label="Chiqish">Chiqish</button>
+          <button class="btn btn-secondary btn-sm" onclick="logout()" aria-label="Çiqiş">Çiqiş</button>
         </div>
       </header>
 
       <!-- Desktop Topbar -->
       <header class="desktop-topbar">
-        <div class="page-title" id="desktopPageTitle">Doskalar boshqaruvi</div>
+        <div class="page-title" id="desktopPageTitle">Doskalar boşqaruvi</div>
         <div style="display: flex; align-items: center; gap: 10px;">
           <div class="live-pill">
             <span class="live-dot"></span>
-            <span>Avto-yangilanish: 3 soniya</span>
+            <span>Avto-yangilaniş: 3 soniya</span>
           </div>
           <button class="btn btn-secondary btn-sm" onclick="loadState(true)">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
               <polyline points="23 4 23 10 17 10"></polyline>
               <path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"></path>
             </svg>
-            <span>Yangilash</span>
+            <span>Yangilaş</span>
           </button>
         </div>
       </header>
@@ -1045,10 +1045,10 @@
 
           <div class="toolbar">
             <div class="search-box">
-              <input id="boardSearchInput" class="input" type="text" placeholder="Xona nomi yoki MAC ID bo'yicha qidirish..." oninput="renderBoardsOnly()" />
+              <input id="boardSearchInput" class="input" type="text" placeholder="Xona nomi yoki MAC ID bōyiça qidiriş..." oninput="renderBoardsOnly()" />
             </div>
             <div class="filter-row">
-              <button class="filter-chip active" data-filter="all" onclick="setBoardFilter('all')">Barchasi</button>
+              <button class="filter-chip active" data-filter="all" onclick="setBoardFilter('all')">Barçasi</button>
               <button class="filter-chip" data-filter="online" onclick="setBoardFilter('online')">Onlayn</button>
               <button class="filter-chip" data-filter="active" onclick="setBoardFilter('active')">Darsda</button>
               <button class="filter-chip" data-filter="locked" onclick="setBoardFilter('locked')">Qulfda</button>
@@ -1063,7 +1063,7 @@
         <section id="tab-rooms" class="tab-panel hidden">
           <div class="admin-split">
             <div class="card">
-              <div class="card-title" style="margin-bottom: 12px;">Yangi xona qo'shish</div>
+              <div class="card-title" style="margin-bottom: 12px;">Yangi xona qōşiş</div>
               <div class="form-group">
                 <label class="form-label" for="roomMacInput">Qurilma ID (MAC manzil)</label>
                 <input id="roomMacInput" class="input" type="text" placeholder="Masalan: 00:1A:2B:3C:4D:5E" />
@@ -1072,26 +1072,26 @@
                 <label class="form-label" for="roomNameInput">Xona nomi</label>
                 <input id="roomNameInput" class="input" type="text" placeholder="Masalan: 101-Fizika" />
               </div>
-              <button class="btn btn-primary" style="width: 100%;" onclick="addRoom()">Xonani saqlash</button>
+              <button class="btn btn-primary" style="width: 100%;" onclick="addRoom()">Xonani saqlaş</button>
             </div>
 
             <div>
               <div class="section-header">
-                <span class="section-title">Ro'yxatdagi xonalar</span>
-                <button class="btn btn-danger btn-sm" onclick="confirmDeleteAllRooms()">Barcha doskalarni o'chirish</button>
+                <span class="section-title">Rōyxatdagi xonalar</span>
+                <button class="btn btn-danger btn-sm" onclick="confirmDeleteAllRooms()">Barça doskalarni ōçiriş</button>
               </div>
               <div id="roomsList" class="list-stack"></div>
             </div>
           </div>
         </section>
 
-        <!-- TAB 3: FOYDALANUVCHILAR (Admin) -->
+        <!-- TAB 3: FOYDALANUVÇILAR (Admin) -->
         <section id="tab-users" class="tab-panel hidden">
           <div class="admin-split" style="margin-bottom: 24px;">
             <div class="card">
-              <div class="card-title" style="margin-bottom: 12px;">O'qituvchi qo'shish</div>
+              <div class="card-title" style="margin-bottom: 12px;">Ōqituvçi qōşiş</div>
               <div class="form-group">
-                <label class="form-label" for="teacherNameInput">F.I.SH</label>
+                <label class="form-label" for="teacherNameInput">F.I.Ş</label>
                 <input id="teacherNameInput" class="input" type="text" placeholder="Masalan: Ali Valiyev" />
               </div>
               <div class="form-group">
@@ -1102,12 +1102,12 @@
                 <label class="form-label" for="teacherPasswordInput">Parol (kamida 4 belgi)</label>
                 <input id="teacherPasswordInput" class="input" type="password" placeholder="Parol belgilang" />
               </div>
-              <button class="btn btn-primary" style="width: 100%;" onclick="addTeacher()">O'qituvchini qo'shish</button>
+              <button class="btn btn-primary" style="width: 100%;" onclick="addTeacher()">Ōqituvçini qōşiş</button>
             </div>
 
             <div>
               <div class="section-header">
-                <span class="section-title">Ruxsat etilgan o'qituvchilar</span>
+                <span class="section-title">Ruxsat etilgan ōqituvçilar</span>
               </div>
               <div id="teachersList" class="list-stack"></div>
             </div>
@@ -1115,9 +1115,9 @@
 
           <div id="itAdminsSection" class="admin-split hidden">
             <div class="card">
-              <div class="card-title" style="margin-bottom: 12px;">IT Admin qo'shish</div>
+              <div class="card-title" style="margin-bottom: 12px;">IT Admin qōşiş</div>
               <div class="form-group">
-                <label class="form-label" for="itAdminNameInput">F.I.SH</label>
+                <label class="form-label" for="itAdminNameInput">F.I.Ş</label>
                 <input id="itAdminNameInput" class="input" type="text" placeholder="Masalan: Husniddin" />
               </div>
               <div class="form-group">
@@ -1128,12 +1128,12 @@
                 <label class="form-label" for="itAdminPasswordInput">Parol (kamida 4 belgi)</label>
                 <input id="itAdminPasswordInput" class="input" type="password" placeholder="Parol belgilang" />
               </div>
-              <button class="btn btn-primary" style="width: 100%;" onclick="addItAdmin()">IT Adminni qo'shish</button>
+              <button class="btn btn-primary" style="width: 100%;" onclick="addItAdmin()">IT Adminni qōşiş</button>
             </div>
 
             <div>
               <div class="section-header">
-                <span class="section-title">IT Adminlar ro'yxati</span>
+                <span class="section-title">IT Adminlar rōyxati</span>
               </div>
               <div id="itAdminsList" class="list-stack"></div>
             </div>
@@ -1144,11 +1144,11 @@
         <section id="tab-logs" class="tab-panel hidden">
           <div class="toolbar">
             <div class="search-box">
-              <input id="logSearchInput" class="input" type="text" placeholder="Foydalanuvchi yoki amal bo'yicha qidirish..." oninput="renderLogsOnly()" />
+              <input id="logSearchInput" class="input" type="text" placeholder="Foydalanuvçi yoki amal bōyiça qidiriş..." oninput="renderLogsOnly()" />
             </div>
             <div class="filter-row">
-              <button class="btn btn-secondary btn-sm" onclick="loadState(true)">Yangilash</button>
-              <button id="clearLogsBtn" class="btn btn-outline-danger btn-sm hidden" onclick="confirmClearLogs()">Jurnalni tozalash</button>
+              <button class="btn btn-secondary btn-sm" onclick="loadState(true)">Yangilaş</button>
+              <button id="clearLogsBtn" class="btn btn-outline-danger btn-sm hidden" onclick="confirmClearLogs()">Jurnalni tozalaş</button>
             </div>
           </div>
           <div id="logsList" class="log-list"></div>
@@ -1158,7 +1158,7 @@
         <section id="tab-settings" class="tab-panel hidden">
           <div class="admin-split">
             <div class="card">
-              <div class="card-title" style="margin-bottom: 12px;">Parolni o'zgartirish</div>
+              <div class="card-title" style="margin-bottom: 12px;">Parolni ōzgartiriş</div>
               <div class="form-group">
                 <label class="form-label" for="currentPassInput">Joriy parol</label>
                 <input id="currentPassInput" class="input" type="password" placeholder="Amaldagi parol" />
@@ -1171,30 +1171,30 @@
                 <label class="form-label" for="confirmPassInput">Yangi parolni tasdiqlang</label>
                 <input id="confirmPassInput" class="input" type="password" placeholder="Parolni qayta kiriting" />
               </div>
-              <button class="btn btn-primary" style="width: 100%;" onclick="changeOwnPassword()">Parolni yangilash</button>
+              <button class="btn btn-primary" style="width: 100%;" onclick="changeOwnPassword()">Parolni yangilaş</button>
             </div>
 
             <div class="list-stack">
               <div class="card">
                 <div class="card-title" style="margin-bottom: 8px;">Mening profilim</div>
                 <div class="board-info-box" style="margin-bottom: 0;">
-                  <div class="board-info-row"><span>Ism / F.I.SH:</span><strong id="profileName">-</strong></div>
+                  <div class="board-info-row"><span>Ism / F.I.Ş:</span><strong id="profileName">-</strong></div>
                   <div class="board-info-row"><span>Login:</span><strong id="profileUsername">-</strong></div>
                   <div class="board-info-row"><span>Rol:</span><strong id="profileRole">-</strong></div>
                 </div>
               </div>
 
               <div id="apkSetupCard" class="card hidden">
-                <div class="card-title" style="margin-bottom: 6px;">86" Doska (APK) ulanish manzili</div>
+                <div class="card-title" style="margin-bottom: 6px;">86" Doska (APK) ulaniş manzili</div>
                 <div class="card-meta" style="margin-bottom: 6px;">
                   Yangi doskadagi SmartBoard ilovasida Admin PIN (1234) orqali Sozlamalarga kiring va Server manzili sifatida quyidagi tarmoq URL manzilini kiriting:
                 </div>
                 <div id="lanUrlsList"></div>
                 <div class="code-copy-box">
                   <span id="serverOriginText">-</span>
-                  <button class="btn btn-secondary btn-sm" onclick="copyTextValue(document.getElementById('serverOriginText').textContent)">Nusxalash</button>
+                  <button class="btn btn-secondary btn-sm" onclick="copyTextValue(document.getElementById('serverOriginText').textContent)">Nusxalaş</button>
                 </div>
-                <div class="card-meta">Doska tarmoqqa ulanganda boshqaruv panelining yuqori qismida avtomatik ravishda "Yangi interaktiv doska aniqlandi" bildirishnomasi chiqadi.</div>
+                <div class="card-meta">Doska tarmoqqa ulanganda boşqaruv panelining yuqori qismida avtomatik ravişda "Yangi interaktiv doska aniqlandi" bildirişnomasi çiqadi.</div>
               </div>
             </div>
           </div>
@@ -1278,9 +1278,9 @@
     }
 
     function roleLabel(role) {
-      if (role === 'SUPER_ADMIN') return 'Bosh Admin';
+      if (role === 'SUPER_ADMIN') return 'Boş Admin';
       if (role === 'IT_ADMIN') return 'IT Admin';
-      return 'O\'qituvchi';
+      return 'Ōqituvçi';
     }
 
     function showToast(msg) {
@@ -1310,7 +1310,7 @@
         statusText.textContent = `Faol (Xona: ${data.roomsCount || 0}, Doska: ${data.activeBoardsCount || 0})`;
       } catch (_) {
         statusText.style.color = 'var(--danger)';
-        statusText.textContent = 'Ulanmagan (Bosh qurilmadagi serverni tekshiring)';
+        statusText.textContent = 'Ulanmagan (Boş qurilmadagi serverni tekşiring)';
       }
     }
 
@@ -1365,7 +1365,7 @@
       currentState = null;
       document.getElementById('appView').classList.add('hidden');
       document.getElementById('loginView').classList.remove('hidden');
-      if (notify) showToast('Tizimdan chiqildi');
+      if (notify) showToast('Tizimdan çiqildi');
     }
 
     function enterApp() {
@@ -1388,10 +1388,10 @@
       });
 
       const titles = {
-        boards: 'Doskalar boshqaruvi',
-        rooms: 'Xonalarni boshqarish',
-        users: 'O\'qituvchilar va IT Adminlar',
-        logs: 'Kirish va boshqaruv jurnali',
+        boards: 'Doskalar boşqaruvi',
+        rooms: 'Xonalarni boşqariş',
+        users: 'Ōqituvçilar va IT Adminlar',
+        logs: 'Kiriş va boşqaruv jurnali',
         settings: 'Profil va sozlamalar'
       };
       document.getElementById('desktopPageTitle').textContent = titles[tab] || 'SmartBoard 86';
@@ -1410,7 +1410,7 @@
       try {
         const state = await apiFetch('/api/state');
         renderState(state);
-        if (manual) showToast('Ma\'lumotlar yangilandi');
+        if (manual) showToast('Ma’lumotlar yangilandi');
       } catch (err) {
         if (manual) showToast(err.message);
       }
@@ -1440,7 +1440,7 @@
         lanUrlsEl.innerHTML = lanUrls.map((u) => `
           <div class="code-copy-box">
             <span>${escapeHtml(u)}</span>
-            <button class="btn btn-secondary btn-sm" onclick="copyTextValue('${escapeHtml(u)}')">Nusxalash</button>
+            <button class="btn btn-secondary btn-sm" onclick="copyTextValue('${escapeHtml(u)}')">Nusxalaş</button>
           </div>
         `).join('');
       }
@@ -1472,7 +1472,7 @@
               <div class="new-board-title">Yangi interaktiv doska aniqlandi</div>
               <div class="new-board-meta">Qurilma ID (MAC): <strong>${escapeHtml(b.boardKey || b.mac)}</strong>${b.ip ? ` | IP: ${escapeHtml(b.ip)}` : ''}${b.detectedAt ? ` | Vaqt: ${escapeHtml(b.detectedAt)}` : ''}</div>
             </div>
-            <button class="btn btn-primary btn-sm" onclick="openSetupBoardModal('${escapeHtml(b.boardKey || b.mac)}')">Ma'lumot kiritish</button>
+            <button class="btn btn-primary btn-sm" onclick="openSetupBoardModal('${escapeHtml(b.boardKey || b.mac)}')">Ma’lumot kiritiş</button>
           </div>
         `).join('');
       } else {
@@ -1511,20 +1511,20 @@
 
       if (currentState.rooms.length === 0) {
         const lanHints = (currentState.lanUrls && currentState.lanUrls.length > 0)
-          ? currentState.lanUrls.map((u) => `<div class="code-copy-box" style="max-width: 420px; margin: 10px auto 0;"><span>${escapeHtml(u)}</span><button class="btn btn-secondary btn-sm" onclick="copyTextValue('${escapeHtml(u)}')">Nusxalash</button></div>`).join('')
+          ? currentState.lanUrls.map((u) => `<div class="code-copy-box" style="max-width: 420px; margin: 10px auto 0;"><span>${escapeHtml(u)}</span><button class="btn btn-secondary btn-sm" onclick="copyTextValue('${escapeHtml(u)}')">Nusxalaş</button></div>`).join('')
           : '';
         boardsList.innerHTML = `
           <div class="empty-state" style="grid-column: 1 / -1;">
-            <div style="font-weight: 600; color: var(--text); margin-bottom: 6px;">Hozircha ro'yxatda birorta doska yoki xona yo'q</div>
+            <div style="font-weight: 600; color: var(--text); margin-bottom: 6px;">Hozirça rōyxatda birorta doska yoki xona yōq</div>
             <div>86" Android doskada Sozlamalar -> Server manziliga quyidagi server manzilini kiriting:</div>
             ${lanHints}
-            <div style="margin-top: 10px; font-size: 12px;">Doska ulanganda yuqorida avtomatik "Yangi interaktiv doska aniqlandi" tugmasi chiqadi.</div>
+            <div style="margin-top: 10px; font-size: 12px;">Doska ulanganda yuqorida avtomatik "Yangi interaktiv doska aniqlandi" tugmasi çiqadi.</div>
           </div>`;
         return;
       }
 
       if (filtered.length === 0) {
-        boardsList.innerHTML = `<div class="empty-state" style="grid-column: 1 / -1;">Qidiruv yoki filtr bo'yicha doska topilmadi.</div>`;
+        boardsList.innerHTML = `<div class="empty-state" style="grid-column: 1 / -1;">Qidiruv yoki filtr bōyiça doska topilmadi.</div>`;
         return;
       }
 
@@ -1539,13 +1539,13 @@
           if (b.isLocked) {
             statusClass = 'status-locked';
             statusLabel = 'Qulfda';
-            infoRows += `<div class="board-info-row"><span>Ekran holati:</span><strong>Qulfda (Kutish rejimi)</strong></div>`;
+            infoRows += `<div class="board-info-row"><span>Ekran holati:</span><strong>Qulfda (Kutiş rejimi)</strong></div>`;
           } else {
             const mins = Math.ceil((b.secondsRemaining || 0) / 60);
             statusClass = 'status-active';
             statusLabel = `Darsda (${mins} daq)`;
             infoRows += `<div class="board-info-row"><span>Qolgan vaqt:</span><strong>${mins} daqiqa</strong></div>`;
-            infoRows += `<div class="board-info-row"><span>O'qituvchi:</span><strong>${escapeHtml(b.teacherName || 'Noma\'lum')}</strong></div>`;
+            infoRows += `<div class="board-info-row"><span>Ōqituvçi:</span><strong>${escapeHtml(b.teacherName || 'Noma’lum')}</strong></div>`;
           }
           if (b.ip) {
             infoRows += `<div class="board-info-row"><span>IP manzil:</span><strong>${escapeHtml(b.ip)}</strong></div>`;
@@ -1578,13 +1578,13 @@
                 </select>
                 <button class="btn btn-success" onclick="sendBoardAction('unlock', '${escapeHtml(r.id)}', '${escapeHtml(r.name)}', '${safeSelectId}')">
                   ${ICON_UNLOCK}
-                  <span>Darsni boshlash</span>
+                  <span>Darsni boşlaş</span>
                 </button>
               </div>
               <div class="btn-row">
                 <button class="btn btn-danger" onclick="sendBoardAction('lock', '${escapeHtml(r.id)}', '${escapeHtml(r.name)}')">
                   ${ICON_LOCK}
-                  <span>Qulflash</span>
+                  <span>Qulflaş</span>
                 </button>
                 <button class="btn btn-secondary" onclick="sendBoardAction('extend', '${escapeHtml(r.id)}', '${escapeHtml(r.name)}')">
                   ${ICON_TIME}
@@ -1600,18 +1600,18 @@
     function renderRoomsList(rooms) {
       const container = document.getElementById('roomsList');
       if (!rooms || rooms.length === 0) {
-        container.innerHTML = '<div class="empty-state">Ro\'yxatdagi xonalar bo\'sh.</div>';
+        container.innerHTML = '<div class="empty-state">Rōyxatdagi xonalar bōş.</div>';
         return;
       }
       container.innerHTML = rooms.map((r) => `
         <div class="item-row">
           <div>
             <div class="card-title" style="font-size: 15px;">${escapeHtml(r.name)}</div>
-            <div class="card-meta">Qurilma ID: ${escapeHtml(r.id)}${r.addedBy ? ` | Qo'shgan: ${escapeHtml(r.addedBy)}` : ''}</div>
+            <div class="card-meta">Qurilma ID: ${escapeHtml(r.id)}${r.addedBy ? ` | Qōşgan: ${escapeHtml(r.addedBy)}` : ''}</div>
           </div>
           <div class="item-actions">
-            <button class="btn btn-secondary btn-sm" onclick="openEditRoomModal('${escapeHtml(r.id)}', '${escapeHtml(r.name)}')">Tahrirlash</button>
-            <button class="btn btn-outline-danger btn-sm" onclick="confirmDeleteRoom('${escapeHtml(r.id)}', '${escapeHtml(r.name)}')">O'chirish</button>
+            <button class="btn btn-secondary btn-sm" onclick="openEditRoomModal('${escapeHtml(r.id)}', '${escapeHtml(r.name)}')">Tahrirlaş</button>
+            <button class="btn btn-outline-danger btn-sm" onclick="confirmDeleteRoom('${escapeHtml(r.id)}', '${escapeHtml(r.name)}')">Ōçiriş</button>
           </div>
         </div>
       `).join('');
@@ -1620,7 +1620,7 @@
     function renderUsersLists(teachers, itAdmins, isSuperAdmin) {
       const teachersList = document.getElementById('teachersList');
       teachersList.innerHTML = teachers.length === 0
-        ? '<div class="empty-state">O\'qituvchilar ro\'yxati bo\'sh.</div>'
+        ? '<div class="empty-state">Ōqituvçilar rōyxati bōş.</div>'
         : teachers.map((t) => `
           <div class="item-row">
             <div>
@@ -1628,8 +1628,8 @@
               <div class="card-meta">Login: @${escapeHtml(t.username)}</div>
             </div>
             <div class="item-actions">
-              <button class="btn btn-secondary btn-sm" onclick="openEditUserModal('teacher', ${Number(t.id)}, '${escapeHtml(t.name)}', '${escapeHtml(t.username)}')">Tahrirlash</button>
-              <button class="btn btn-outline-danger btn-sm" onclick="confirmDeleteUser('teacher', ${Number(t.id)}, '${escapeHtml(t.name)}')">O'chirish</button>
+              <button class="btn btn-secondary btn-sm" onclick="openEditUserModal('teacher', ${Number(t.id)}, '${escapeHtml(t.name)}', '${escapeHtml(t.username)}')">Tahrirlaş</button>
+              <button class="btn btn-outline-danger btn-sm" onclick="confirmDeleteUser('teacher', ${Number(t.id)}, '${escapeHtml(t.name)}')">Ōçiriş</button>
             </div>
           </div>
         `).join('');
@@ -1637,7 +1637,7 @@
       if (isSuperAdmin) {
         const itList = document.getElementById('itAdminsList');
         itList.innerHTML = itAdmins.length === 0
-          ? '<div class="empty-state">IT Adminlar ro\'yxati bo\'sh.</div>'
+          ? '<div class="empty-state">IT Adminlar rōyxati bōş.</div>'
           : itAdmins.map((a) => `
             <div class="item-row">
               <div>
@@ -1645,8 +1645,8 @@
                 <div class="card-meta">Login: @${escapeHtml(a.username)}</div>
               </div>
               <div class="item-actions">
-                <button class="btn btn-secondary btn-sm" onclick="openEditUserModal('it-admin', ${Number(a.id)}, '${escapeHtml(a.name)}', '${escapeHtml(a.username)}')">Tahrirlash</button>
-                <button class="btn btn-outline-danger btn-sm" onclick="confirmDeleteUser('it-admin', ${Number(a.id)}, '${escapeHtml(a.name)}')">O'chirish</button>
+                <button class="btn btn-secondary btn-sm" onclick="openEditUserModal('it-admin', ${Number(a.id)}, '${escapeHtml(a.name)}', '${escapeHtml(a.username)}')">Tahrirlaş</button>
+                <button class="btn btn-outline-danger btn-sm" onclick="confirmDeleteUser('it-admin', ${Number(a.id)}, '${escapeHtml(a.name)}')">Ōçiriş</button>
               </div>
             </div>
           `).join('');
@@ -1691,9 +1691,9 @@
           body: JSON.stringify({ action, targetRoomId, durationMinutes })
         });
         const labelMap = {
-          unlock: `Dars boshlandi (${durationMinutes} daqiqa)`,
+          unlock: `Dars boşlandi (${durationMinutes} daqiqa)`,
           lock: 'Doska qulflandi',
-          extend: '+10 daqiqa qo\'shildi'
+          extend: '+10 daqiqa qōşildi'
         };
         showToast(`${roomName}: ${labelMap[action] || 'Buyruq yuborildi'}`);
         setTimeout(() => loadState(false), 450);
@@ -1708,7 +1708,7 @@
       const id = document.getElementById('roomMacInput').value.trim();
       const name = document.getElementById('roomNameInput').value.trim();
       if (id.length < 4 || name.length < 2) {
-        return showToast('Qurilma ID va xona nomini to\'liq kiriting');
+        return showToast('Qurilma ID va xona nomini tōliq kiriting');
       }
       try {
         await apiFetch('/api/rooms', { method: 'POST', body: JSON.stringify({ id, name }) });
@@ -1726,7 +1726,7 @@
       const username = document.getElementById('teacherUsernameInput').value.trim();
       const password = document.getElementById('teacherPasswordInput').value;
       if (!name || !username || password.length < 4) {
-        return showToast('F.I.SH, login va kamida 4 belgili parol kiriting');
+        return showToast('F.I.Ş, login va kamida 4 belgili parol kiriting');
       }
       try {
         await apiFetch('/api/teachers', {
@@ -1736,7 +1736,7 @@
         document.getElementById('teacherNameInput').value = '';
         document.getElementById('teacherUsernameInput').value = '';
         document.getElementById('teacherPasswordInput').value = '';
-        showToast('O\'qituvchi qo\'shildi');
+        showToast('Ōqituvçi qōşildi');
         loadState(false);
       } catch (err) {
         showToast(err.message);
@@ -1748,7 +1748,7 @@
       const username = document.getElementById('itAdminUsernameInput').value.trim();
       const password = document.getElementById('itAdminPasswordInput').value;
       if (!name || !username || password.length < 4) {
-        return showToast('F.I.SH, login va kamida 4 belgili parol kiriting');
+        return showToast('F.I.Ş, login va kamida 4 belgili parol kiriting');
       }
       try {
         await apiFetch('/api/it-admins', {
@@ -1758,7 +1758,7 @@
         document.getElementById('itAdminNameInput').value = '';
         document.getElementById('itAdminUsernameInput').value = '';
         document.getElementById('itAdminPasswordInput').value = '';
-        showToast('IT Admin qo\'shildi');
+        showToast('IT Admin qōşildi');
         loadState(false);
       } catch (err) {
         showToast(err.message);
@@ -1813,7 +1813,7 @@
 
     function openSetupBoardModal(mac) {
       openModal(
-        'Doskani xonaga biriktirish',
+        'Doskani xonaga biriktiriş',
         `Qurilma ID (MAC): ${mac}`,
         `
           <div class="form-group">
@@ -1821,8 +1821,8 @@
             <input id="modalRoomName" class="input" type="text" placeholder="Masalan: 101-Fizika" />
           </div>
           <div class="btn-row">
-            <button class="btn btn-secondary" onclick="closeModal()">Bekor qilish</button>
-            <button class="btn btn-primary" onclick="submitSetupBoard('${escapeHtml(mac)}')">Saqlash</button>
+            <button class="btn btn-secondary" onclick="closeModal()">Bekor qiliş</button>
+            <button class="btn btn-primary" onclick="submitSetupBoard('${escapeHtml(mac)}')">Saqlaş</button>
           </div>
         `
       );
@@ -1832,7 +1832,7 @@
     async function submitSetupBoard(mac) {
       const name = document.getElementById('modalRoomName').value.trim();
       if (name.length < 2) {
-        return showToast('Xona nomini to\'liq kiriting');
+        return showToast('Xona nomini tōliq kiriting');
       }
       try {
         await apiFetch('/api/rooms', { method: 'POST', body: JSON.stringify({ id: mac, name }) });
@@ -1846,7 +1846,7 @@
 
     function openEditRoomModal(id, currentName) {
       openModal(
-        'Xona nomini tahrirlash',
+        'Xona nomini tahrirlaş',
         `Qurilma ID: ${id}`,
         `
           <div class="form-group">
@@ -1854,8 +1854,8 @@
             <input id="modalEditRoomName" class="input" type="text" value="${escapeHtml(currentName)}" />
           </div>
           <div class="btn-row">
-            <button class="btn btn-secondary" onclick="closeModal()">Bekor qilish</button>
-            <button class="btn btn-primary" onclick="submitEditRoom('${escapeHtml(id)}')">Saqlash</button>
+            <button class="btn btn-secondary" onclick="closeModal()">Bekor qiliş</button>
+            <button class="btn btn-primary" onclick="submitEditRoom('${escapeHtml(id)}')">Saqlaş</button>
           </div>
         `
       );
@@ -1864,7 +1864,7 @@
     async function submitEditRoom(id) {
       const name = document.getElementById('modalEditRoomName').value.trim();
       if (name.length < 2) {
-        return showToast('Xona nomi kamida 2 belgidan iborat bo\'lishi kerak');
+        return showToast('Xona nomi kamida 2 belgidan iborat bōlişi kerak');
       }
       try {
         await apiFetch('/api/rooms/' + encodeURIComponent(id), {
@@ -1881,11 +1881,11 @@
 
     function openEditUserModal(type, id, name, username) {
       openModal(
-        type === 'it-admin' ? 'IT Adminni tahrirlash' : 'O\'qituvchini tahrirlash',
-        `Foydalanuvchi: ${name}`,
+        type === 'it-admin' ? 'IT Adminni tahrirlaş' : 'Ōqituvçini tahrirlaş',
+        `Foydalanuvçi: ${name}`,
         `
           <div class="form-group">
-            <label class="form-label" for="modalUserName">F.I.SH</label>
+            <label class="form-label" for="modalUserName">F.I.Ş</label>
             <input id="modalUserName" class="input" type="text" value="${escapeHtml(name)}" />
           </div>
           <div class="form-group">
@@ -1893,12 +1893,12 @@
             <input id="modalUserLogin" class="input" type="text" value="${escapeHtml(username)}" />
           </div>
           <div class="form-group">
-            <label class="form-label" for="modalUserPass">Yangi parol (o'zgartirmaslik uchun bo'sh qoldiring)</label>
+            <label class="form-label" for="modalUserPass">Yangi parol (ōzgartirmaslik uçun bōş qoldiring)</label>
             <input id="modalUserPass" class="input" type="password" placeholder="Ixtiyoriy yangi parol" />
           </div>
           <div class="btn-row">
-            <button class="btn btn-secondary" onclick="closeModal()">Bekor qilish</button>
-            <button class="btn btn-primary" onclick="submitEditUser('${type}', ${Number(id)})">Saqlash</button>
+            <button class="btn btn-secondary" onclick="closeModal()">Bekor qiliş</button>
+            <button class="btn btn-primary" onclick="submitEditUser('${type}', ${Number(id)})">Saqlaş</button>
           </div>
         `
       );
@@ -1915,7 +1915,7 @@
           body: JSON.stringify({ name, username, password })
         });
         closeModal();
-        showToast('Ma\'lumotlar yangilandi');
+        showToast('Ma’lumotlar yangilandi');
         loadState(false);
       } catch (err) {
         showToast(err.message);
@@ -1924,12 +1924,12 @@
 
     function confirmDeleteRoom(id, name) {
       openModal(
-        'Xonani o\'chirish',
-        `"${name}" (${id}) xonasini ro'yxatdan o'chirmoqchimisiz?`,
+        'Xonani ōçiriş',
+        `"${name}" (${id}) xonasini rōyxatdan ōçirmoqçimisiz?`,
         `
           <div class="btn-row">
-            <button class="btn btn-secondary" onclick="closeModal()">Bekor qilish</button>
-            <button class="btn btn-danger" onclick="executeDeleteRoom('${escapeHtml(id)}')">O'chirish</button>
+            <button class="btn btn-secondary" onclick="closeModal()">Bekor qiliş</button>
+            <button class="btn btn-danger" onclick="executeDeleteRoom('${escapeHtml(id)}')">Ōçiriş</button>
           </div>
         `
       );
@@ -1939,7 +1939,7 @@
       try {
         await apiFetch('/api/rooms/' + encodeURIComponent(id), { method: 'DELETE' });
         closeModal();
-        showToast('Xona o\'chirildi');
+        showToast('Xona ōçirildi');
         loadState(false);
       } catch (err) {
         showToast(err.message);
@@ -1948,12 +1948,12 @@
 
     function confirmDeleteAllRooms() {
       openModal(
-        'Barcha doskalarni o\'chirish',
-        'Tizimdagi barcha xonalar, ulangan doskalar va buyruqlar navbati butunlay o\'chiriladi. Davom etasizmi?',
+        'Barça doskalarni ōçiriş',
+        'Tizimdagi barça xonalar, ulangan doskalar va buyruqlar navbati butunlay ōçiriladi. Davom etasizmi?',
         `
           <div class="btn-row">
-            <button class="btn btn-secondary" onclick="closeModal()">Bekor qilish</button>
-            <button class="btn btn-danger" onclick="executeDeleteAllRooms()">Ha, barchasini o'chirish</button>
+            <button class="btn btn-secondary" onclick="closeModal()">Bekor qiliş</button>
+            <button class="btn btn-danger" onclick="executeDeleteAllRooms()">Ha, barçasini ōçiriş</button>
           </div>
         `
       );
@@ -1963,7 +1963,7 @@
       try {
         await apiFetch('/api/rooms', { method: 'DELETE' });
         closeModal();
-        showToast('Barcha doskalar tizimdan o\'chirildi');
+        showToast('Barça doskalar tizimdan ōçirildi');
         loadState(false);
       } catch (err) {
         showToast(err.message);
@@ -1972,12 +1972,12 @@
 
     function confirmDeleteUser(type, id, name) {
       openModal(
-        'Foydalanuvchini o\'chirish',
-        `"${name}" hisobini tizimdan o'chirmoqchimisiz?`,
+        'Foydalanuvçini ōçiriş',
+        `"${name}" hisobini tizimdan ōçirmoqçimisiz?`,
         `
           <div class="btn-row">
-            <button class="btn btn-secondary" onclick="closeModal()">Bekor qilish</button>
-            <button class="btn btn-danger" onclick="executeDeleteUser('${type}', ${Number(id)})">O'chirish</button>
+            <button class="btn btn-secondary" onclick="closeModal()">Bekor qiliş</button>
+            <button class="btn btn-danger" onclick="executeDeleteUser('${type}', ${Number(id)})">Ōçiriş</button>
           </div>
         `
       );
@@ -1988,7 +1988,7 @@
       try {
         await apiFetch(endpoint, { method: 'DELETE' });
         closeModal();
-        showToast('Foydalanuvchi o\'chirildi');
+        showToast('Foydalanuvçi ōçirildi');
         loadState(false);
       } catch (err) {
         showToast(err.message);
@@ -1997,12 +1997,12 @@
 
     function confirmClearLogs() {
       openModal(
-        'Jurnalni tozalash',
-        'Barcha kirish va boshqaruv jurnali yozuvlarini o\'chirmoqchimisiz?',
+        'Jurnalni tozalaş',
+        'Barça kiriş va boşqaruv jurnali yozuvlarini ōçirmoqçimisiz?',
         `
           <div class="btn-row">
-            <button class="btn btn-secondary" onclick="closeModal()">Bekor qilish</button>
-            <button class="btn btn-danger" onclick="executeClearLogs()">Tozalash</button>
+            <button class="btn btn-secondary" onclick="closeModal()">Bekor qiliş</button>
+            <button class="btn btn-danger" onclick="executeClearLogs()">Tozalaş</button>
           </div>
         `
       );

@@ -153,7 +153,7 @@ class SmartBoardViewModel(application: Application) : AndroidViewModel(applicati
                 _uiState.value = _uiState.value.copy(
                     config = updated,
                     isBoardRegistered = true,
-                    lockMessageNotice = "Doska ro'yxatdan o'tdi: $roomName"
+                    lockMessageNotice = "Doska rōyxatdan ōtdi: $roomName"
                 )
                 refreshAccessData()
                 playBeepTone(ToneGenerator.TONE_PROP_BEEP)
@@ -207,12 +207,12 @@ class SmartBoardViewModel(application: Application) : AndroidViewModel(applicati
         prefs.saveConfig(updated)
         prefs.setBoardRegistered(true)
         val success = accessControl.addRoom(resolvedId, cleanName, "Doska ekrani orqali")
-        accessControl.logAccess(0L, "Doska ekrani", "Doska ro'yxatdan o'tkazildi: $cleanName ($resolvedId)")
+        accessControl.logAccess(0L, "Doska ekrani", "Doska rōyxatdan ōtkazildi: $cleanName ($resolvedId)")
         LessonSessionManager.onRegisterBoardToServer?.invoke(resolvedId, cleanName)
         _uiState.value = _uiState.value.copy(
             config = updated,
             isBoardRegistered = true,
-            lockMessageNotice = "Doska ro'yxatdan o'tdi: $cleanName"
+            lockMessageNotice = "Doska rōyxatdan ōtdi: $cleanName"
         )
         refreshAccessData()
         playBeepTone(ToneGenerator.TONE_PROP_BEEP)
@@ -231,35 +231,35 @@ class SmartBoardViewModel(application: Application) : AndroidViewModel(applicati
 
     fun addRoom(id: String, name: String): Boolean {
         val success = accessControl.addRoom(id, name, "Admin Paneli")
-        accessControl.logAccess(0L, "Admin Paneli", "Xona qo'shildi: $name ($id)")
+        accessControl.logAccess(0L, "Admin Paneli", "Xona qōşildi: $name ($id)")
         refreshAccessData()
         return success
     }
 
     fun removeRoom(id: String): Boolean {
         val success = accessControl.removeRoom(id)
-        accessControl.logAccess(0L, "Admin Paneli", "Xona o'chirildi: $id")
+        accessControl.logAccess(0L, "Admin Paneli", "Xona ōçirildi: $id")
         refreshAccessData()
         return success
     }
 
     fun clearRooms(): Boolean {
         val success = accessControl.clearRooms()
-        accessControl.logAccess(0L, "Admin Paneli", "Barcha xonalar tozalandi")
+        accessControl.logAccess(0L, "Admin Paneli", "Barça xonalar tozalandi")
         refreshAccessData()
         return success
     }
 
     fun addTeacher(id: Long, name: String): Boolean {
         val success = accessControl.addTeacher(id, name)
-        accessControl.logAccess(id, name, "O'qituvchi qo'shildi")
+        accessControl.logAccess(id, name, "Ōqituvçi qōşildi")
         refreshAccessData()
         return success
     }
 
     fun removeTeacher(id: Long): Boolean {
         val success = accessControl.removeTeacher(id)
-        accessControl.logAccess(id, "O'qituvchi", "O'qituvchi o'chirildi")
+        accessControl.logAccess(id, "Ōqituvçi", "Ōqituvçi ōçirildi")
         refreshAccessData()
         return success
     }
@@ -273,7 +273,7 @@ class SmartBoardViewModel(application: Application) : AndroidViewModel(applicati
 
     fun removeItAdmin(id: Long): Boolean {
         val success = accessControl.removeItAdmin(id)
-        accessControl.logAccess(id, "IT Admin", "IT Admin o'chirildi")
+        accessControl.logAccess(id, "IT Admin", "IT Admin ōçirildi")
         refreshAccessData()
         return success
     }
@@ -284,12 +284,12 @@ class SmartBoardViewModel(application: Application) : AndroidViewModel(applicati
     }
 
     fun startLessonSession(
-        teacherName: String = "O'qituvchi",
+        teacherName: String = "Ōqituvçi",
         durationMinutes: Int = 45,
         autoMinimize: Boolean = false
     ) {
         val totalSecs = durationMinutes * 60
-        val resolvedTeacher = teacherName.ifBlank { "O'qituvchi" }
+        val resolvedTeacher = teacherName.ifBlank { "Ōqituvçi" }
 
         // Sync with LessonSessionManager for Floating Service
         LessonSessionManager.isLocked.value = false
@@ -457,8 +457,8 @@ class SmartBoardViewModel(application: Application) : AndroidViewModel(applicati
             .removeSurrounding("\"")
             .removeSurrounding("'")
 
-        if (clean.isBlank()) return@withContext Pair(false, "Token bo'sh bo'lmasligi kerak")
-        if (!clean.contains(":")) return@withContext Pair(false, "Token formati noto'g'ri (123456:ABC... bo'lishi kerak)")
+        if (clean.isBlank()) return@withContext Pair(false, "Token bōş bōlmasligi kerak")
+        if (!clean.contains(":")) return@withContext Pair(false, "Token formati notōḡri (123456:ABC... bōlişi kerak)")
         try {
             val url = "https://api.telegram.org/bot$clean/getMe"
             val request = Request.Builder().url(url).build()
@@ -473,7 +473,7 @@ class SmartBoardViewModel(application: Application) : AndroidViewModel(applicati
                         return@withContext Pair(true, "@$botUsername ($botFirstName)")
                     }
                 }
-                return@withContext Pair(false, "Token noto'g'ri yoki bot topilmadi (HTTP ${resp.code})")
+                return@withContext Pair(false, "Token notōḡri yoki bot topilmadi (HTTP ${resp.code})")
             }
         } catch (e: Exception) {
             return@withContext Pair(false, "Tarmoq xatosi: ${e.localizedMessage}")
@@ -482,9 +482,9 @@ class SmartBoardViewModel(application: Application) : AndroidViewModel(applicati
 
     suspend fun testServerConnection(serverUrl: String): Pair<Boolean, String> = withContext(Dispatchers.IO) {
         val cleanUrl = serverUrl.trim().removeSuffix("/")
-        if (cleanUrl.isBlank()) return@withContext Pair(false, "Server manzili bo'sh bo'lmasligi kerak")
+        if (cleanUrl.isBlank()) return@withContext Pair(false, "Server manzili bōş bōlmasligi kerak")
         if (!cleanUrl.startsWith("http://") && !cleanUrl.startsWith("https://")) {
-            return@withContext Pair(false, "Server manzili https:// bilan boshlanishi kerak")
+            return@withContext Pair(false, "Server manzili https:// bilan boşlanişi kerak")
         }
         try {
             val request = Request.Builder().url("$cleanUrl/").build()
@@ -497,7 +497,7 @@ class SmartBoardViewModel(application: Application) : AndroidViewModel(applicati
                         val botUser = json.optString("botUsername", "")
                         val activeBoards = json.optInt("activeBoardsCount", 0)
                         if (!botConnected) {
-                            Pair(false, "Server faol, lekin Telegram bot ulanmagan (Tokenni tekshiring)")
+                            Pair(false, "Server faol, lekin Telegram bot ulanmagan (Tokenni tekşiring)")
                         } else if (botUser.isNotBlank()) {
                             Pair(true, "Faol: @$botUser | Doskalar: $activeBoards ta")
                         } else {
@@ -510,7 +510,7 @@ class SmartBoardViewModel(application: Application) : AndroidViewModel(applicati
                 return@withContext Pair(false, "Server xatolik qaytardi (HTTP ${resp.code})")
             }
         } catch (e: Exception) {
-            return@withContext Pair(false, "Ulanib bo'lmadi: ${e.localizedMessage}")
+            return@withContext Pair(false, "Ulanib bōlmadi: ${e.localizedMessage}")
         }
     }
 

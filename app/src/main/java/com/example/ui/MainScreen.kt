@@ -1,9 +1,7 @@
 package com.example.ui
 
 import android.app.Activity
-import android.content.Intent
 import android.view.WindowManager
-import android.webkit.WebView
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
@@ -13,16 +11,13 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import androidx.lifecycle.viewmodel.compose.viewModel
-import com.example.ui.theme.DarkNavyBg
 import com.example.viewmodel.BoardScreenMode
 import com.example.viewmodel.SmartBoardViewModel
 
@@ -42,48 +37,43 @@ fun MainScreen(
         }
     }
 
-    // Fullscreen Immersive Kiosk Mode va avtomatik Jonli fon ochilishi
+    // Qulflangan holatda Kiosk immersiv rejim, ochiq launcher holatida navigatsiya panellari faol
     LaunchedEffect(uiState.isLocked) {
         activity?.let { act ->
             val window = act.window
             val insetsController = WindowCompat.getInsetsController(window, window.decorView)
-            insetsController.hide(WindowInsetsCompat.Type.systemBars())
-            insetsController.systemBarsBehavior =
-                WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+            if (uiState.isLocked) {
+                insetsController.hide(WindowInsetsCompat.Type.systemBars())
+                insetsController.systemBarsBehavior =
+                    WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+            } else {
+                insetsController.show(WindowInsetsCompat.Type.systemBars())
+            }
         }
 
         if (uiState.isLocked) {
-            // Standby lock rejimiga o'tish va modal/dialoglarni yopish
             boardViewModel.setScreenMode(BoardScreenMode.STANDBY_LOCK)
             boardViewModel.closeAdminPinDialog()
             boardViewModel.closeSettingsDialog()
         }
     }
 
-    // Intercept Back button:
-    // When locked: students cannot exit the app!
-    // When unlocked: closes whiteboard or minimizes
+    // Back tugmasi boshqaruvi:
+    // Qulfda: chiqib ketish to'liq bloklanadi.
+    // Ochiq launcherda: Doska -> Launcher, asosiy ekranda qoladi.
     BackHandler {
-        if (uiState.isLocked) {
-            // Tanaffus vaqtida ekranda ortiqcha xabarlar chiqmasligi uchun hech nima ko'rsatmaydi
-        } else {
-            if (uiState.currentMode == BoardScreenMode.WHITEBOARD_CANVAS) {
-                boardViewModel.setScreenMode(BoardScreenMode.UNLOCKED_DESKTOP)
-            } else {
-                // If on desktop, teacher can choose to lock or minimize
-                boardViewModel.lockBoard()
-            }
+        if (!uiState.isLocked && uiState.currentMode == BoardScreenMode.WHITEBOARD_CANVAS) {
+            boardViewModel.setScreenMode(BoardScreenMode.UNLOCKED_DESKTOP)
         }
     }
 
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(androidx.compose.ui.graphics.Color.Black)
+            .background(Color.Black)
     ) {
-        // State-based UI Layer
         if (uiState.isLocked) {
-            // STANDBY / KIOSK LOCK SCREEN (Toza jonli fon, doska faqat bot orqali ochiladi)
+            // STANDBY / KIOSK LOCK SCREEN (Avvalgidek toza qulflangan ekran)
             StandbyLockScreen(
                 state = uiState,
                 onOpenAdminPin = {
@@ -97,7 +87,7 @@ fun MainScreen(
                 }
             )
         } else {
-            // UNLOCKED LESSON SESSION ACTIVE
+            // UNLOCKED LESSON SESSION ACTIVE: Faqat toza Launcher ekrani
             when (uiState.currentMode) {
                 BoardScreenMode.WHITEBOARD_CANVAS -> {
                     WhiteboardCanvas(
@@ -110,33 +100,15 @@ fun MainScreen(
                         modifier = Modifier.fillMaxSize()
                     )
                 }
-                BoardScreenMode.UNLOCKED_DESKTOP -> {
-                    // Desktop view: live wallpaper in background with teacher tools
-                }
-                BoardScreenMode.STANDBY_LOCK -> {
-                    // Handled above
+                BoardScreenMode.UNLOCKED_DESKTOP, BoardScreenMode.STANDBY_LOCK -> {
+                    LauncherDesktopScreen(
+                        modifier = Modifier.fillMaxSize()
+                    )
                 }
             }
-
-            // Floating Active 45-Minute Lesson Overlay (Clean timer, teacher badge, and instant Lock button)
-            ActiveLessonOverlay(
-                state = uiState,
-                onFinishLesson = {
-                    boardViewModel.lockBoard()
-                },
-                onOpenWhiteboard = {
-                    boardViewModel.setScreenMode(BoardScreenMode.WHITEBOARD_CANVAS)
-                },
-                onExtendMinutes = { addMin ->
-                    boardViewModel.extendSession(addMin)
-                },
-                onTogglePause = {
-                    boardViewModel.toggleTimerPause()
-                }
-            )
         }
 
-        // 3. Admin / PIN Dialogs (Faqat tizim sozlamalari uchun)
+        // Admin / PIN Dialogs (Qulf ekranidagi sozlamalar uchun)
         if (uiState.showAdminPinDialog) {
             AdminPinDialog(
                 correctPin = uiState.config.adminPin,

@@ -74,10 +74,10 @@ function getFormattedTime() {
 }
 
 function getRoleLabel(role) {
-  if (role === 'SUPER_ADMIN') return 'Bosh Super Admin';
+  if (role === 'SUPER_ADMIN') return 'Boş Super Admin';
   if (role === 'IT_ADMIN') return 'IT Admin';
-  if (role === 'TEACHER') return 'O\'qituvchi';
-  return 'Foydalanuvchi';
+  if (role === 'TEACHER') return 'Ōqituvçi';
+  return 'Foydalanuvçi';
 }
 
 // ==========================================
@@ -111,6 +111,7 @@ function loadDatabase() {
             r.id &&
             !String(r.id).includes('Yangi') &&
             r.name !== 'Yangi xona qo\'shish' &&
+            r.name !== 'Yangi xona qōşiş' &&
             String(r.id).trim().length >= 4
         );
       }
@@ -133,7 +134,7 @@ function loadDatabase() {
       return finalData;
     }
   } catch (err) {
-    console.error('Baza yuklashda xatolik:', err);
+    console.error('Baza yuklaşda xatolik:', err);
   }
 
   saveDatabase(defaultData);
@@ -144,7 +145,7 @@ function saveDatabase(data) {
   try {
     fs.writeFileSync(DB_FILE, JSON.stringify(data, null, 2), 'utf8');
   } catch (err) {
-    console.error('Baza saqlashda xatolik:', err);
+    console.error('Baza saqlaşda xatolik:', err);
   }
 }
 
@@ -155,7 +156,7 @@ function logAccess(userId, userName, role, action) {
     timestamp: getFormattedTime(),
     userId: Number(userId) || 0,
     userName: userName || 'Tizim',
-    role: getRoleLabel(role) || role || 'Foydalanuvchi',
+    role: getRoleLabel(role) || role || 'Foydalanuvçi',
     action: action || ''
   };
   db.logs.unshift(entry);
@@ -166,7 +167,7 @@ function logAccess(userId, userName, role, action) {
 function checkUserRole(userId) {
   const numId = Number(userId);
   if (numId === SUPER_ADMIN_ID) {
-    return { isAuthorized: true, role: 'SUPER_ADMIN', name: 'Bosh Admin' };
+    return { isAuthorized: true, role: 'SUPER_ADMIN', name: 'Boş Admin' };
   }
   const it = db.itAdmins.find((a) => Number(a.id) === numId);
   if (it) return { isAuthorized: true, role: 'IT_ADMIN', name: it.name };
@@ -220,7 +221,7 @@ function findRoomForDevice({ mac, boardId, hardwareId, boardKey, roomName }) {
   if (byId) return byId;
 
   const cleanRoomName = String(roomName || '').trim().toLowerCase();
-  if (cleanRoomName && cleanRoomName !== 'noma\'lum xona' && cleanRoomName !== 'biriktirilmagan') {
+  if (cleanRoomName && cleanRoomName !== 'noma\'lum xona' && cleanRoomName !== 'noma’lum xona' && cleanRoomName !== 'biriktirilmagan') {
     return db.rooms.find(
       (r) =>
         r.name &&
@@ -446,12 +447,12 @@ function notifyAdminsNewBoard(boardKey, ipAddress, details = {}, force = false) 
       : '') +
     (ipAddress ? `IP manzil: <code>${escapeHtml(ipAddress)}</code>\n` : '') +
     `Aniqlangan vaqt: <code>${getFormattedTime()}</code>\n\n` +
-    `Ushbu doskaga xona nomini biriktirish uchun quyidagi tugmani bosing:`;
+    `Uşbu doskaga xona nomini biriktiriş uçun quyidagi tugmani bosing:`;
 
   const replyMarkup = {
     inline_keyboard: [
-      [{ text: 'Xona nomini kiritish', callback_data: `cmd_setup_board:${macDisplay}` }],
-      [{ text: 'Doskalar holatini ko\'rish', callback_data: 'show_board_list' }]
+      [{ text: 'Xona nomini kiritiş', callback_data: `cmd_setup_board:${macDisplay}` }],
+      [{ text: 'Doskalar holatini kōriş', callback_data: 'show_board_list' }]
     ]
   };
 
@@ -568,7 +569,7 @@ app.post('/api/board/poll', (req, res) => {
   });
 });
 
-// Doska ekranidagi "Botga so'rov yuborish" tugmasi bosilganda
+// Doska ekranidagi "Botga sōrov yuboriş" tugmasi bosilganda
 app.post('/api/board/request-registration', (req, res) => {
   const { mac, boardId, hardwareId } = req.body || {};
   if (!mac && !boardId && !hardwareId) {
@@ -608,12 +609,12 @@ app.post('/api/board/request-registration', (req, res) => {
   res.json({ status: 'notified', boardKey });
 });
 
-// Doska ekranining o'zidan xona nomi kiritilganda serverga saqlash
+// Doska ekranining ōzidan xona nomi kiritilganda serverga saqlaş
 app.post('/api/board/register', (req, res) => {
   const { mac, boardId, hardwareId, roomName } = req.body || {};
   const cleanRoomName = String(roomName || '').trim();
   if (cleanRoomName.length < 2) {
-    return res.status(400).json({ error: 'Xona nomi kamida 2 ta belgidan iborat bo\'lishi kerak' });
+    return res.status(400).json({ error: 'Xona nomi kamida 2 ta belgidan iborat bōlişi kerak' });
   }
 
   const clientMac = normalizeId(mac);
@@ -624,12 +625,12 @@ app.post('/api/board/register', (req, res) => {
   const targetId = isMeaningfulMac(clientMac) ? clientMac : (clientBoardId || boardKey);
 
   upsertRoom(targetId, cleanRoomName, 'Doska ekrani', boardKey);
-  logAccess(0, 'Doska ekrani', 'SYSTEM', `Doska ekrandan ro'yxatdan o'tdi: ${cleanRoomName} (${targetId})`);
+  logAccess(0, 'Doska ekrani', 'SYSTEM', `Doska ekrandan rōyxatdan ōtdi: ${cleanRoomName} (${targetId})`);
 
   if (bot) {
     const adminIds = new Set([SUPER_ADMIN_ID, ...db.itAdmins.map((a) => Number(a.id))]);
     const msg =
-      `<b>[Yangi Xona] Doska ekrandan ro'yxatdan o'tkazildi</b>\n` +
+      `<b>[Yangi Xona] Doska ekrandan rōyxatdan ōtkazildi</b>\n` +
       `${DIVIDER}\n` +
       `Xona nomi: <b>${escapeHtml(cleanRoomName)}</b>\n` +
       `Qurilma ID: <code>${escapeHtml(targetId)}</code>\n` +
@@ -673,7 +674,7 @@ app.post('/api/board/lesson-expired', (req, res) => {
   }
   if (matchedKey) activeLessons.delete(matchedKey);
 
-  const teacher = (sessionInfo && sessionInfo.teacherName) || teacherName || 'O\'qituvchi';
+  const teacher = (sessionInfo && sessionInfo.teacherName) || teacherName || 'Ōqituvçi';
   logAccess(0, teacher, 'SYSTEM', `Dars vaqti tugadi (Avtomatik qulflandi): ${displayRoom}`);
 
   if (bot && sessionInfo && sessionInfo.chatId) {
@@ -681,9 +682,9 @@ app.post('/api/board/lesson-expired', (req, res) => {
       `<b>[Tugadi] Dars vaqti yakunlandi</b>\n` +
       `${DIVIDER}\n` +
       `Xona: <b>${escapeHtml(displayRoom)}</b>\n` +
-      `O'qituvchi: <b>${escapeHtml(teacher)}</b>\n` +
+      `Ōqituvçi: <b>${escapeHtml(teacher)}</b>\n` +
       `Vaqt: <code>${getFormattedTime()}</code>\n\n` +
-      `Doska avtomatik ravishda qulflandi va kutish rejimiga o'tkazildi.`;
+      `Doska avtomatik ravişda qulflandi va kutiş rejimiga ōtkazildi.`;
     bot.sendMessage(sessionInfo.chatId, expiredText, { parse_mode: 'HTML' }).catch(() => {});
   }
 
@@ -699,7 +700,7 @@ app.post('/api/board/unlock', (req, res) => {
   const { targetRoomId, teacherName, durationMinutes } = req.body || {};
   const target = targetRoomId || 'ALL';
   const duration = Number(durationMinutes) || 45;
-  const teacher = teacherName || 'Mas\'ul O\'qituvchi';
+  const teacher = teacherName || 'Mas’ul Ōqituvçi';
 
   enqueueCommandForTarget(target, {
     type: 'UNLOCK',
@@ -708,7 +709,7 @@ app.post('/api/board/unlock', (req, res) => {
     targetRoomId: target
   });
 
-  logAccess(0, teacher, 'API', `Doska ochildi: ${target} (${duration} daqiqa)`);
+  logAccess(0, teacher, 'API', `Doska oçildi: ${target} (${duration} daqiqa)`);
   res.json({ status: 'enqueued', targetRoomId: target, durationMinutes: duration });
 });
 
@@ -727,42 +728,42 @@ app.post('/api/board/lock', (req, res) => {
 });
 
 // ==========================================
-// TELEGRAM BOT SOZLAMALARI VA BOSH QARORGOH
+// TELEGRAM BOT SOZLAMALARI VA BOŞ QARORGOH
 // ==========================================
 if (BOT_TOKEN && BOT_TOKEN.includes(':') && !BOT_TOKEN.startsWith('YOUR_')) {
   try {
     bot = new TelegramBot(BOT_TOKEN, { polling: true });
-    console.log('Telegram Bot muvaffaqiyatli ishga tushirildi (Polling).');
+    console.log('Telegram Bot muvaffaqiyatli işga tuşirildi (Polling).');
     bot
       .getMe()
       .then((me) => {
         botUsername = me && me.username ? me.username : '';
-        if (botUsername) console.log(`Bot foydalanuvchi nomi: @${botUsername}`);
+        if (botUsername) console.log(`Bot foydalanuvçi nomi: @${botUsername}`);
       })
       .catch(() => {});
 
     bot
       .setMyCommands([
-        { command: 'start', description: 'Boshqaruv markazini ochish' },
-        { command: 'status', description: 'Doskalar ro\'yxati va holati' },
-        { command: 'unlock', description: 'Darsni boshlash (Doskani ochish)' },
-        { command: 'lock', description: 'Doskani qulflash' },
-        { command: 'extend', description: 'Dars vaqtiga +10 daqiqa qo\'shish' },
-        { command: 'rooms', description: 'Xonalar ro\'yxati (Admin)' },
-        { command: 'add_room', description: 'Yangi xona qo\'shish (Admin)' },
-        { command: 'teachers', description: 'O\'qituvchilar ro\'yxati (Admin)' },
-        { command: 'admins', description: 'IT Adminlar boshqaruvi (Super Admin)' },
-        { command: 'logs', description: 'Kirish jurnali (Admin)' },
-        { command: 'cancel', description: 'Joriy amalni bekor qilish' }
+        { command: 'start', description: 'Boşqaruv markazini oçiş' },
+        { command: 'status', description: 'Doskalar rōyxati va holati' },
+        { command: 'unlock', description: 'Darsni boşlaş (Doskani oçiş)' },
+        { command: 'lock', description: 'Doskani qulflaş' },
+        { command: 'extend', description: 'Dars vaqtiga +10 daqiqa qōşiş' },
+        { command: 'rooms', description: 'Xonalar rōyxati (Admin)' },
+        { command: 'add_room', description: 'Yangi xona qōşiş (Admin)' },
+        { command: 'teachers', description: 'Ōqituvçilar rōyxati (Admin)' },
+        { command: 'admins', description: 'IT Adminlar boşqaruvi (Super Admin)' },
+        { command: 'logs', description: 'Kiriş jurnali (Admin)' },
+        { command: 'cancel', description: 'Joriy amalni bekor qiliş' }
       ])
       .catch(() => {});
   } catch (e) {
-    console.error('Telegram botni ishga tushirishda xatolik:', e.message);
+    console.error('Telegram botni işga tuşirişda xatolik:', e.message);
   }
 } else {
   console.log('-------------------------------------------------------------');
   console.log('TELEGRAM_BOT_TOKEN kiritilmagan.');
-  console.log('Render.com -> Environment bo\'limida Telegram bot tokeningizni kiriting.');
+  console.log('Render.com -> Environment bōlimida Telegram bot tokeningizni kiriting.');
   console.log('-------------------------------------------------------------');
 }
 
@@ -774,8 +775,8 @@ if (bot) {
     ) {
       if (!is401Reported) {
         console.error('-------------------------------------------------------------');
-        console.error('XATOLIK: Telegram Bot Token noto\'g\'ri yoki bekor qilingan (401 Unauthorized)!');
-        console.error('Render.com -> Environment bo\'limida TELEGRAM_BOT_TOKEN ga yangi tokenni kiriting.');
+        console.error('XATOLIK: Telegram Bot Token notōḡri yoki bekor qilingan (401 Unauthorized)!');
+        console.error('Render.com -> Environment bōlimida TELEGRAM_BOT_TOKEN ga yangi tokenni kiriting.');
         console.error('-------------------------------------------------------------');
         is401Reported = true;
       }
@@ -785,30 +786,42 @@ if (bot) {
     console.error('Telegram Polling Error:', error.code, error.message);
   });
 
-  const MENU_BUTTONS = new Set([
+  const LEGACY_MENU_BUTTONS = new Set([
     'Darsni boshlash',
     'Darsni boshlash (Ochish)',
     'Doskani qulflash',
     'Doskani qulflash (Bloklash)',
     '+10 daqiqa qo\'shish',
-    'Doskalar holati',
     'Doskalar ro\'yxati va holati',
     'Xonalar ro\'yxati',
     'Yangi xona qo\'shish',
     'O\'qituvchilar',
-    'Kirish jurnali',
-    'IT Adminlar'
+    'Kirish jurnali'
+  ]);
+
+  const MENU_BUTTONS = new Set([
+    'Darsni boşlaş',
+    'Doskani qulflaş',
+    '+10 daqiqa qōşiş',
+    'Doskalar holati',
+    'Doskalar rōyxati va holati',
+    'Xonalar rōyxati',
+    'Yangi xona qōşiş',
+    'Ōqituvçilar',
+    'Kiriş jurnali',
+    'IT Adminlar',
+    ...LEGACY_MENU_BUTTONS
   ]);
 
   function buildMainKeyboard(role) {
     const keyboard = [
-      [{ text: 'Darsni boshlash' }, { text: 'Doskani qulflash' }],
-      [{ text: '+10 daqiqa qo\'shish' }, { text: 'Doskalar holati' }]
+      [{ text: 'Darsni boşlaş' }, { text: 'Doskani qulflaş' }],
+      [{ text: '+10 daqiqa qōşiş' }, { text: 'Doskalar holati' }]
     ];
 
     if (role === 'SUPER_ADMIN' || role === 'IT_ADMIN') {
-      keyboard.push([{ text: 'Xonalar ro\'yxati' }, { text: 'Yangi xona qo\'shish' }]);
-      keyboard.push([{ text: 'O\'qituvchilar' }, { text: 'Kirish jurnali' }]);
+      keyboard.push([{ text: 'Xonalar rōyxati' }, { text: 'Yangi xona qōşiş' }]);
+      keyboard.push([{ text: 'Ōqituvçilar' }, { text: 'Kiriş jurnali' }]);
     }
 
     if (role === 'SUPER_ADMIN') {
@@ -848,12 +861,12 @@ if (bot) {
   async function renderBoardList(chatId, messageId = null, role = 'TEACHER') {
     const now = Date.now();
     const unassigned = getUnassignedBoards();
-    let listText = `<b>SmartBoard 86 — Boshqaruv Markazi</b>\n${DIVIDER}\n`;
+    let listText = `<b>SmartBoard 86 — Boşqaruv Markazi</b>\n${DIVIDER}\n`;
 
     if (db.rooms.length === 0 && unassigned.length === 0) {
       listText +=
-        `<i>Hozircha tizimda birorta doska ro'yxatdan o'tmagan.</i>\n\n` +
-        `Yangi doskani ishga tushirganingizda, bot sizga avtomatik tarzda xona nomini kiritish tugmasini yuboradi.`;
+        `<i>Hozirça tizimda birorta doska rōyxatdan ōtmagan.</i>\n\n` +
+        `Yangi doskani işga tuşirganingizda, bot sizga avtomatik tarzda xona nomini kiritiş tugmasini yuboradi.`;
     } else {
       if (db.rooms.length > 0) {
         listText += `<b>Xonalar (${db.rooms.length} ta):</b>\n\n`;
@@ -875,7 +888,7 @@ if (bot) {
 
     const inline_keyboard = [];
     if (db.rooms.length > 1 || connectedBoards.size > 1) {
-      inline_keyboard.push([{ text: 'Barcha doskalar (HAMMASI)', callback_data: 'select_board:ALL' }]);
+      inline_keyboard.push([{ text: 'Barça doskalar (HAMMASI)', callback_data: 'select_board:ALL' }]);
     }
 
     for (const room of db.rooms) {
@@ -892,12 +905,12 @@ if (bot) {
     if (role === 'SUPER_ADMIN' || role === 'IT_ADMIN') {
       for (const { key } of unassigned) {
         inline_keyboard.push([
-          { text: `Yangi doska: ${key} [Nom berish]`, callback_data: `cmd_setup_board:${key}` }
+          { text: `Yangi doska: ${key} [Nom beriş]`, callback_data: `cmd_setup_board:${key}` }
         ]);
       }
     }
 
-    inline_keyboard.push([{ text: 'Ro\'yxatni yangilash', callback_data: 'show_board_list' }]);
+    inline_keyboard.push([{ text: 'Rōyxatni yangilaş', callback_data: 'show_board_list' }]);
     return sendOrEdit(chatId, listText, { inline_keyboard }, messageId);
   }
 
@@ -911,19 +924,19 @@ if (bot) {
         if (isBoardOnline(b, now)) onlineCount++;
       }
       const text =
-        `<b>Barcha Interaktiv Doskalar Boshqaruvi</b>\n` +
+        `<b>Barça Interaktiv Doskalar Boşqaruvi</b>\n` +
         `${DIVIDER}\n` +
-        `Ro'yxatdagi xonalar: <b>${db.rooms.length} ta</b>\n` +
+        `Rōyxatdagi xonalar: <b>${db.rooms.length} ta</b>\n` +
         `Onlayn doskalar: <b>${onlineCount} / ${connectedBoards.size} ta</b>\n\n` +
         `Amalni tanlang:`;
 
       const inline_keyboard = [
         [
-          { text: 'Barchasini ochish (45 min)', callback_data: 'action_unlock:ALL' },
-          { text: 'Barchasini qulflash', callback_data: 'action_lock:ALL' }
+          { text: 'Barçasini oçiş (45 min)', callback_data: 'action_unlock:ALL' },
+          { text: 'Barçasini qulflaş', callback_data: 'action_lock:ALL' }
         ],
-        [{ text: 'Barchasiga +10 daqiqa', callback_data: 'action_extend:ALL' }],
-        [{ text: 'Doskalar ro\'yxatiga qaytish', callback_data: 'show_board_list' }]
+        [{ text: 'Barçasiga +10 daqiqa', callback_data: 'action_extend:ALL' }],
+        [{ text: 'Doskalar rōyxatiga qaytiş', callback_data: 'show_board_list' }]
       ];
       return sendOrEdit(chatId, text, { inline_keyboard }, messageId);
     }
@@ -940,8 +953,8 @@ if (bot) {
     const roomTitle = room ? room.name : (b && b.roomName !== 'Biriktirilmagan' ? b.roomName : targetRoomId);
     const statusStr = online
       ? b.isLocked
-        ? '[Qulfda] Kutish rejimida'
-        : `[Darsda] ${Math.max(1, Math.ceil((Number(b.secondsRemaining) || 0) / 60))} daqiqa qoldi\nO'qituvchi: <b>${escapeHtml(b.teacherName || 'Noma\'lum')}</b>`
+        ? '[Qulfda] Kutiş rejimida'
+        : `[Darsda] ${Math.max(1, Math.ceil((Number(b.secondsRemaining) || 0) / 60))} daqiqa qoldi\nŌqituvçi: <b>${escapeHtml(b.teacherName || 'Noma’lum')}</b>`
       : '[Oflayn] Tarmoqqa ulanmagan';
 
     const text =
@@ -955,11 +968,11 @@ if (bot) {
 
     const inline_keyboard = [
       [
-        { text: 'Darsni boshlash (45 min)', callback_data: `action_unlock:${targetRoomId}` },
-        { text: 'Doskani qulflash', callback_data: `action_lock:${targetRoomId}` }
+        { text: 'Darsni boşlaş (45 min)', callback_data: `action_unlock:${targetRoomId}` },
+        { text: 'Doskani qulflaş', callback_data: `action_lock:${targetRoomId}` }
       ],
-      [{ text: '+10 daqiqa qo\'shish', callback_data: `action_extend:${targetRoomId}` }],
-      [{ text: 'Doskalar ro\'yxatiga qaytish', callback_data: 'show_board_list' }]
+      [{ text: '+10 daqiqa qōşiş', callback_data: `action_extend:${targetRoomId}` }],
+      [{ text: 'Doskalar rōyxatiga qaytiş', callback_data: 'show_board_list' }]
     ];
     return sendOrEdit(chatId, text, { inline_keyboard }, messageId);
   }
@@ -969,7 +982,7 @@ if (bot) {
     const now = Date.now();
 
     if (includeAll && (db.rooms.length > 1 || connectedBoards.size > 1)) {
-      inline_keyboard.push([{ text: 'Barcha doskalar (HAMMASI)', callback_data: `${actionPrefix}:ALL` }]);
+      inline_keyboard.push([{ text: 'Barça doskalar (HAMMASI)', callback_data: `${actionPrefix}:ALL` }]);
     }
 
     const renderedIds = new Set();
@@ -995,17 +1008,17 @@ if (bot) {
       }
     }
 
-    inline_keyboard.push([{ text: 'Doskalar ro\'yxatiga qaytish', callback_data: 'show_board_list' }]);
+    inline_keyboard.push([{ text: 'Doskalar rōyxatiga qaytiş', callback_data: 'show_board_list' }]);
     return { inline_keyboard };
   }
 
   async function renderRoomsManagement(chatId, messageId = null) {
     const now = Date.now();
-    let msgText = `<b>Ro'yxatdagi xonalar (${db.rooms.length} ta)</b>\n${DIVIDER}\n\n`;
+    let msgText = `<b>Rōyxatdagi xonalar (${db.rooms.length} ta)</b>\n${DIVIDER}\n\n`;
     const inline_keyboard = [];
 
     if (db.rooms.length === 0) {
-      msgText += `<i>Hozircha birorta xona saqlanmagan.</i>\n\n`;
+      msgText += `<i>Hozirça birorta xona saqlanmagan.</i>\n\n`;
     } else {
       db.rooms.forEach((r, idx) => {
         const found = findConnectedBoardForRoom(r);
@@ -1013,41 +1026,41 @@ if (bot) {
         msgText +=
           `${idx + 1}. <b>${escapeHtml(r.name)}</b> ${statusTag}\n` +
           `   ID: <code>${escapeHtml(r.id)}</code>\n` +
-          `   Qo'shgan: ${escapeHtml(r.addedBy || 'Admin')} (${escapeHtml(r.addedAt || '-')})\n\n`;
+          `   Qōşgan: ${escapeHtml(r.addedBy || 'Admin')} (${escapeHtml(r.addedAt || '-')})\n\n`;
         inline_keyboard.push([
-          { text: `Boshqarish: ${r.name}`, callback_data: `select_board:${r.id}` },
-          { text: `O'chirish`, callback_data: `del_room:${r.id}` }
+          { text: `Boşqariş: ${r.name}`, callback_data: `select_board:${r.id}` },
+          { text: `Ōçiriş`, callback_data: `del_room:${r.id}` }
         ]);
       });
     }
 
-    msgText += `Qo'lda qo'shish formati:\n<code>/add_room &lt;ID&gt; &lt;Xona nomi&gt;</code>`;
-    inline_keyboard.push([{ text: '+ Yangi xona qo\'shish', callback_data: 'start_manual_room_add' }]);
-    inline_keyboard.push([{ text: 'Doskalar ro\'yxatiga qaytish', callback_data: 'show_board_list' }]);
+    msgText += `Qōlda qōşiş formati:\n<code>/add_room &lt;ID&gt; &lt;Xona nomi&gt;</code>`;
+    inline_keyboard.push([{ text: '+ Yangi xona qōşiş', callback_data: 'start_manual_room_add' }]);
+    inline_keyboard.push([{ text: 'Doskalar rōyxatiga qaytiş', callback_data: 'show_board_list' }]);
 
     return sendOrEdit(chatId, msgText, { inline_keyboard }, messageId);
   }
 
   async function renderTeachersManagement(chatId, messageId = null) {
-    let msgText = `<b>Ruxsat etilgan o'qituvchilar (${db.teachers.length} ta)</b>\n${DIVIDER}\n\n`;
+    let msgText = `<b>Ruxsat etilgan ōqituvçilar (${db.teachers.length} ta)</b>\n${DIVIDER}\n\n`;
     const inline_keyboard = [];
 
     if (db.teachers.length === 0) {
-      msgText += `<i>Hozircha o'qituvchilar qo'shilmagan.</i>\n\n`;
+      msgText += `<i>Hozirça ōqituvçilar qōşilmagan.</i>\n\n`;
     } else {
       db.teachers.forEach((t, idx) => {
         msgText +=
           `${idx + 1}. <b>${escapeHtml(t.name)}</b>\n` +
           `   Telegram ID: <code>${t.id}</code>\n\n`;
         inline_keyboard.push([
-          { text: `O'chirish: ${t.name} (${t.id})`, callback_data: `del_teacher:${t.id}` }
+          { text: `Ōçiriş: ${t.name} (${t.id})`, callback_data: `del_teacher:${t.id}` }
         ]);
       });
     }
 
-    msgText += `Buyruq orqali qo'shish:\n<code>/add_teacher &lt;Telegram_ID&gt; &lt;F.I.SH&gt;</code>`;
-    inline_keyboard.push([{ text: '+ Yangi o\'qituvchi qo\'shish', callback_data: 'start_add_teacher' }]);
-    inline_keyboard.push([{ text: 'Doskalar ro\'yxatiga qaytish', callback_data: 'show_board_list' }]);
+    msgText += `Buyruq orqali qōşiş:\n<code>/add_teacher &lt;Telegram_ID&gt; &lt;F.I.Ş&gt;</code>`;
+    inline_keyboard.push([{ text: '+ Yangi ōqituvçi qōşiş', callback_data: 'start_add_teacher' }]);
+    inline_keyboard.push([{ text: 'Doskalar rōyxatiga qaytiş', callback_data: 'show_board_list' }]);
 
     return sendOrEdit(chatId, msgText, { inline_keyboard }, messageId);
   }
@@ -1055,12 +1068,12 @@ if (bot) {
   async function renderAdminsManagement(chatId, messageId = null) {
     let msgText =
       `<b>Tizim Administratorlari</b>\n${DIVIDER}\n\n` +
-      `<b>Bosh Super Admin:</b> <code>${SUPER_ADMIN_ID}</code>\n\n` +
+      `<b>Boş Super Admin:</b> <code>${SUPER_ADMIN_ID}</code>\n\n` +
       `<b>Tayinlangan IT Adminlar (${db.itAdmins.length} ta):</b>\n\n`;
     const inline_keyboard = [];
 
     if (db.itAdmins.length === 0) {
-      msgText += `<i>Qo'shimcha IT Adminlar yo'q.</i>\n\n`;
+      msgText += `<i>Qōşimça IT Adminlar yōq.</i>\n\n`;
     } else {
       db.itAdmins.forEach((a, idx) => {
         msgText +=
@@ -1068,14 +1081,14 @@ if (bot) {
           `   Telegram ID: <code>${a.id}</code>\n` +
           `   Tayinlangan: <code>${escapeHtml(a.addedAt || '-')}</code>\n\n`;
         inline_keyboard.push([
-          { text: `O'chirish: ${a.name} (${a.id})`, callback_data: `del_admin:${a.id}` }
+          { text: `Ōçiriş: ${a.name} (${a.id})`, callback_data: `del_admin:${a.id}` }
         ]);
       });
     }
 
-    msgText += `Buyruq orqali qo'shish:\n<code>/add_admin &lt;Telegram_ID&gt; &lt;Ism&gt;</code>`;
-    inline_keyboard.push([{ text: '+ Yangi IT Admin qo\'shish', callback_data: 'start_add_admin' }]);
-    inline_keyboard.push([{ text: 'Doskalar ro\'yxatiga qaytish', callback_data: 'show_board_list' }]);
+    msgText += `Buyruq orqali qōşiş:\n<code>/add_admin &lt;Telegram_ID&gt; &lt;Ism&gt;</code>`;
+    inline_keyboard.push([{ text: '+ Yangi IT Admin qōşiş', callback_data: 'start_add_admin' }]);
+    inline_keyboard.push([{ text: 'Doskalar rōyxatiga qaytiş', callback_data: 'show_board_list' }]);
 
     return sendOrEdit(chatId, msgText, { inline_keyboard }, messageId);
   }
@@ -1090,7 +1103,7 @@ if (bot) {
         `${DIVIDER}\n` +
         `Xona nomi: <b>${escapeHtml(roomName)}</b>\n` +
         `Qurilma ID: <code>${escapeHtml(targetId)}</code>\n` +
-        `Mas'ul: <b>${escapeHtml(displayName)}</b>\n` +
+        `Mas’ul: <b>${escapeHtml(displayName)}</b>\n` +
         `Vaqt: <code>${getFormattedTime()}</code>\n\n` +
         `<i>Doska tizimga muvaffaqiyatli biriktirildi.</i>`,
       { parse_mode: 'HTML', reply_markup: buildMainKeyboard(role) }
@@ -1148,7 +1161,7 @@ if (bot) {
 
     const userName =
       [msg.from.first_name, msg.from.last_name].filter(Boolean).join(' ') ||
-      (msg.from.username ? `@${msg.from.username}` : `Foydalanuvchi (${userId})`);
+      (msg.from.username ? `@${msg.from.username}` : `Foydalanuvçi (${userId})`);
 
     const { isAuthorized, role, name: customName } = checkUserRole(userId);
     const displayName = customName || userName;
@@ -1156,14 +1169,15 @@ if (bot) {
     if (!isAuthorized) {
       return bot.sendMessage(
         chatId,
-        `Sizda ushbu tizimdan foydalanish ruxsati yo'q.\n\n` +
+        `Sizda uşbu tizimdan foydalaniş ruxsati yōq.\n\n` +
           `Sizning Telegram ID: <code>${userId}</code>\n\n` +
-          `Ruxsat olish uchun maktab IT administratoriga murojaat qiling.`,
+          `Ruxsat oliş uçun maktab IT administratoriga murojaat qiling.`,
         { parse_mode: 'HTML' }
       );
     }
 
-    const isCancel = text === '/cancel' || text.toLowerCase() === 'bekor qilish';
+    const lowerText = text.toLowerCase();
+    const isCancel = text === '/cancel' || lowerText === 'bekor qilish' || lowerText === 'bekor qiliş';
     const isMenuOrSlash = text.startsWith('/') || MENU_BUTTONS.has(text);
 
     if (isCancel) {
@@ -1173,34 +1187,40 @@ if (bot) {
           reply_markup: buildMainKeyboard(role)
         });
       }
-      return bot.sendMessage(chatId, 'Boshqaruv paneli faol.', {
+      return bot.sendMessage(chatId, 'Boşqaruv paneli faol.', {
         reply_markup: buildMainKeyboard(role)
       });
     }
 
-    // Agar foydalanuvchi menyu tugmasini yoki /buyruqni bossa, eski kiritish holati tozalanadi
+    // Agar foydalanuvçi menyu tugmasini yoki /buyruqni bossa, eski kiritiş holati tozalanadi
     if (isMenuOrSlash && chatStates.has(chatId)) {
       chatStates.delete(chatId);
     }
 
+    if (LEGACY_MENU_BUTTONS.has(text)) {
+      await bot.sendMessage(chatId, 'Bot tugmalari yangi alifboga yangilandi.', {
+        reply_markup: buildMainKeyboard(role)
+      }).catch(() => {});
+    }
+
     // ------------------------------------------
-    // KO'P BOSQICHLI KIRITISH HOLATI (STATE MACHINE)
+    // KŌP BOSQIÇLI KIRITIŞ HOLATI (STATE MACHINE)
     // ------------------------------------------
     if (chatStates.has(chatId) && !isMenuOrSlash) {
       const state = chatStates.get(chatId);
 
-      // 1-bosqich: Qurilma ID (MAC) qabul qilish -> 2-bosqichga o'tish
+      // 1-bosqiç: Qurilma ID (MAC) qabul qiliş -> 2-bosqiçga ōtiş
       if (state.step === 'AWAITING_MANUAL_MAC') {
         if (role !== 'SUPER_ADMIN' && role !== 'IT_ADMIN') {
           chatStates.delete(chatId);
-          return bot.sendMessage(chatId, 'Bu amal faqat Adminlar uchun.');
+          return bot.sendMessage(chatId, 'Bu amal faqat Adminlar uçun.');
         }
         const candidateId = normalizeId(text);
         if (!isValidDeviceIdInput(candidateId)) {
           return bot.sendMessage(
             chatId,
-            `Qurilma ID formati noto'g'ri.\n\n` +
-              `Faqat harflar, raqamlar, <code>:</code>, <code>-</code> va <code>_</code> ishlatilishi mumkin.\n` +
+            `Qurilma ID formati notōḡri.\n\n` +
+              `Faqat harflar, raqamlar, <code>:</code>, <code>-</code> va <code>_</code> işlatilişi mumkin.\n` +
               `Misol: <code>AA:BB:CC:DD:EE:FF</code> yoki <code>BOARD_123ABC</code>\n\n` +
               `Qaytadan kiriting yoki <code>/cancel</code> yuboring:`,
             { parse_mode: 'HTML' }
@@ -1218,22 +1238,22 @@ if (bot) {
           `<b>2-qadam: Xona nomini kiriting</b>\n` +
             `${DIVIDER}\n` +
             `Qurilma ID qabul qilindi: <code>${escapeHtml(candidateId)}</code>\n\n` +
-            `Endi ushbu doska o'rnatilgan <b>xona nomini</b> yozib yuboring:\n` +
+            `Endi uşbu doska ōrnatilgan <b>xona nomini</b> yozib yuboring:\n` +
             `<i>(Masalan: 101-Fizika xonasi)</i>`,
           {
             parse_mode: 'HTML',
             reply_markup: {
-              inline_keyboard: [[{ text: 'Bekor qilish', callback_data: 'cmd_cancel' }]]
+              inline_keyboard: [[{ text: 'Bekor qiliş', callback_data: 'cmd_cancel' }]]
             }
           }
         );
       }
 
-      // 2-bosqich: Xona nomini qabul qilish -> Bazaga saqlash
+      // 2-bosqiç: Xona nomini qabul qiliş -> Bazaga saqlaş
       if (state.step === 'AWAITING_ROOM_NAME') {
         if (role !== 'SUPER_ADMIN' && role !== 'IT_ADMIN') {
           chatStates.delete(chatId);
-          return bot.sendMessage(chatId, 'Bu amal faqat Adminlar uchun.');
+          return bot.sendMessage(chatId, 'Bu amal faqat Adminlar uçun.');
         }
         const targetId = state.payload.targetId;
         const roomName = text.trim();
@@ -1241,7 +1261,7 @@ if (bot) {
         if (roomName.length < 2) {
           return bot.sendMessage(
             chatId,
-            `Xona nomi juda qisqa. Iltimos, to'liqroq yozing (masalan: <code>101-Fizika</code>) yoki <code>/cancel</code> bosing:`,
+            `Xona nomi juda qisqa. Iltimos, tōliqroq yozing (masalan: <code>101-Fizika</code>) yoki <code>/cancel</code> bosing:`,
             { parse_mode: 'HTML' }
           );
         }
@@ -1249,8 +1269,8 @@ if (bot) {
         if (looksLikeMacOrDeviceId(roomName)) {
           return bot.sendMessage(
             chatId,
-            `Siz xona nomi o'rniga Qurilma ID (<code>${escapeHtml(roomName)}</code>) kiritdingiz.\n\n` +
-              `Iltimos, hozir <code>${escapeHtml(targetId)}</code> uchun <b>xona nomini</b> yozib yuboring (masalan: <b>101-Fizika</b>):`,
+            `Siz xona nomi ōrniga Qurilma ID (<code>${escapeHtml(roomName)}</code>) kiritdingiz.\n\n` +
+              `Iltimos, hozir <code>${escapeHtml(targetId)}</code> uçun <b>xona nomini</b> yozib yuboring (masalan: <b>101-Fizika</b>):`,
             { parse_mode: 'HTML' }
           );
         }
@@ -1259,11 +1279,11 @@ if (bot) {
         return saveRoomAndNotify(chatId, userId, displayName, role, targetId, roomName);
       }
 
-      // O'qituvchi qo'shish (interaktiv)
+      // Ōqituvçi qōşiş (interaktiv)
       if (state.step === 'AWAITING_TEACHER_INPUT') {
         if (role !== 'SUPER_ADMIN' && role !== 'IT_ADMIN') {
           chatStates.delete(chatId);
-          return bot.sendMessage(chatId, 'Bu amal faqat Adminlar uchun.');
+          return bot.sendMessage(chatId, 'Bu amal faqat Adminlar uçun.');
         }
         const parts = text.split(/\s+/);
         const targetId = parseInt(parts[0], 10);
@@ -1271,7 +1291,7 @@ if (bot) {
         if (!targetId || targetId <= 0 || !teacherName) {
           return bot.sendMessage(
             chatId,
-            `Format noto'g'ri. Quyidagicha yuboring:\n<code>123456789 Ali Valiyev</code>\n\nYoki bekor qilish: <code>/cancel</code>`,
+            `Format notōḡri. Quyidagiça yuboring:\n<code>123456789 Ali Valiyev</code>\n\nYoki bekor qiliş: <code>/cancel</code>`,
             { parse_mode: 'HTML' }
           );
         }
@@ -1284,21 +1304,21 @@ if (bot) {
           db.teachers.push({ id: targetId, name: teacherName, addedAt: getFormattedTime() });
         }
         saveDatabase(db);
-        logAccess(userId, displayName, role, `O'qituvchi qo'shildi: ${teacherName} (${targetId})`);
+        logAccess(userId, displayName, role, `Ōqituvçi qōşildi: ${teacherName} (${targetId})`);
 
         await bot.sendMessage(
           chatId,
-          `<b>O'qituvchi muvaffaqiyatli saqlandi</b>\n${DIVIDER}\nIsm: <b>${escapeHtml(teacherName)}</b>\nTelegram ID: <code>${targetId}</code>`,
+          `<b>Ōqituvçi muvaffaqiyatli saqlandi</b>\n${DIVIDER}\nIsm: <b>${escapeHtml(teacherName)}</b>\nTelegram ID: <code>${targetId}</code>`,
           { parse_mode: 'HTML', reply_markup: buildMainKeyboard(role) }
         );
         return renderTeachersManagement(chatId);
       }
 
-      // IT Admin qo'shish (interaktiv)
+      // IT Admin qōşiş (interaktiv)
       if (state.step === 'AWAITING_ADMIN_INPUT') {
         if (role !== 'SUPER_ADMIN') {
           chatStates.delete(chatId);
-          return bot.sendMessage(chatId, 'Bu amal faqat Bosh Super Admin uchun.');
+          return bot.sendMessage(chatId, 'Bu amal faqat Boş Super Admin uçun.');
         }
         const parts = text.split(/\s+/);
         const targetId = parseInt(parts[0], 10);
@@ -1306,7 +1326,7 @@ if (bot) {
         if (!targetId || targetId <= 0 || !adminName) {
           return bot.sendMessage(
             chatId,
-            `Format noto'g'ri. Quyidagicha yuboring:\n<code>8223415949 Husniddin</code>\n\nYoki bekor qilish: <code>/cancel</code>`,
+            `Format notōḡri. Quyidagiça yuboring:\n<code>8223415949 Husniddin</code>\n\nYoki bekor qiliş: <code>/cancel</code>`,
             { parse_mode: 'HTML' }
           );
         }
@@ -1343,12 +1363,12 @@ if (bot) {
       }
 
       const msgText =
-        `<b>SmartBoard 86 — Boshqaruv Markazi</b>\n` +
+        `<b>SmartBoard 86 — Boşqaruv Markazi</b>\n` +
         `${DIVIDER}\n` +
-        `Foydalanuvchi: <b>${escapeHtml(displayName)}</b>\n` +
+        `Foydalanuvçi: <b>${escapeHtml(displayName)}</b>\n` +
         `Maqomingiz: <b>${getRoleLabel(role)}</b>\n` +
         `Onlayn doskalar: <b>${onlineCount} / ${connectedBoards.size} ta</b>\n` +
-        `Ro'yxatdagi xonalar: <b>${db.rooms.length} ta</b>\n` +
+        `Rōyxatdagi xonalar: <b>${db.rooms.length} ta</b>\n` +
         `Server holati: <b>Render Server Faol</b>`;
 
       await bot.sendMessage(chatId, msgText, {
@@ -1359,14 +1379,18 @@ if (bot) {
       return renderBoardList(chatId, null, role);
     }
 
-    // 2. Darsni boshlash (Ochish)
+    // 2. Darsni boşlaş (Oçiş)
     if (
+      text === 'Darsni boşlaş' ||
       text === 'Darsni boshlash' ||
       text === 'Darsni boshlash (Ochish)' ||
-      text.toLowerCase().includes('darsni boshlash') ||
-      text.toLowerCase().includes('dars boshlash') ||
+      lowerText.includes('darsni boşlaş') ||
+      lowerText.includes('darsni boshlash') ||
+      lowerText.includes('dars boşlaş') ||
+      lowerText.includes('dars boshlash') ||
       text.startsWith('/unlock') ||
-      text.toLowerCase() === 'ochish'
+      lowerText === 'oçiş' ||
+      lowerText === 'ochish'
     ) {
       const explicitArg = text.startsWith('/unlock') ? text.replace('/unlock', '').trim() : '';
       if (explicitArg) {
@@ -1383,19 +1407,19 @@ if (bot) {
             targetRoomId: matched.id
           });
           trackActiveLesson(matched.id, chatId, displayName, matched.name);
-          logAccess(userId, displayName, role, `Dars boshlandi: ${matched.name} (45 daqiqa)`);
+          logAccess(userId, displayName, role, `Dars boşlandi: ${matched.name} (45 daqiqa)`);
           return bot.sendMessage(
             chatId,
-            `<b>Interaktiv Doska ochildi</b>\n${DIVIDER}\nXona: <b>${escapeHtml(matched.name)}</b>\nO'qituvchi: <b>${escapeHtml(displayName)}</b>\nDars vaqti: <b>45 daqiqa</b>\nVaqt: <code>${getFormattedTime()}</code>`,
+            `<b>Interaktiv Doska oçildi</b>\n${DIVIDER}\nXona: <b>${escapeHtml(matched.name)}</b>\nŌqituvçi: <b>${escapeHtml(displayName)}</b>\nDars vaqti: <b>45 daqiqa</b>\nVaqt: <code>${getFormattedTime()}</code>`,
             {
               parse_mode: 'HTML',
               reply_markup: {
                 inline_keyboard: [
                   [
-                    { text: 'Doskani qulflash', callback_data: `action_lock:${matched.id}` },
+                    { text: 'Doskani qulflaş', callback_data: `action_lock:${matched.id}` },
                     { text: '+10 daqiqa', callback_data: `action_extend:${matched.id}` }
                   ],
-                  [{ text: 'Doskalar ro\'yxatiga qaytish', callback_data: 'show_board_list' }]
+                  [{ text: 'Doskalar rōyxatiga qaytiş', callback_data: 'show_board_list' }]
                 ]
               }
             }
@@ -1406,9 +1430,9 @@ if (bot) {
       if (db.rooms.length === 0 && connectedBoards.size === 0) {
         return bot.sendMessage(
           chatId,
-          `<b>Hozircha ulangan doska mavjud emas</b>\n${DIVIDER}\n` +
+          `<b>Hozirça ulangan doska mavjud emas</b>\n${DIVIDER}\n` +
             `Serverga hali birorta SmartBoard ilovasi ulanmagan yoki xona biriktirilmagan.\n` +
-            `Doskani yoqib internetga ulang va qayta urinib ko'ring.`,
+            `Doskani yoqib internetga ulang va qayta urinib kōring.`,
           { parse_mode: 'HTML' }
         );
       }
@@ -1422,12 +1446,12 @@ if (bot) {
           targetRoomId: singleRoom.id
         });
         trackActiveLesson(singleRoom.id, chatId, displayName, singleRoom.name);
-        logAccess(userId, displayName, role, `Dars boshlandi: ${singleRoom.name} (45 daqiqa)`);
+        logAccess(userId, displayName, role, `Dars boşlandi: ${singleRoom.name} (45 daqiqa)`);
         return bot.sendMessage(
           chatId,
-          `<b>Interaktiv Doska ochildi</b>\n${DIVIDER}\n` +
+          `<b>Interaktiv Doska oçildi</b>\n${DIVIDER}\n` +
             `Xona: <b>${escapeHtml(singleRoom.name)}</b>\n` +
-            `O'qituvchi: <b>${escapeHtml(displayName)}</b>\n` +
+            `Ōqituvçi: <b>${escapeHtml(displayName)}</b>\n` +
             `Dars vaqti: <b>45 daqiqa</b>\n` +
             `Vaqt: <code>${getFormattedTime()}</code>`,
           {
@@ -1435,10 +1459,10 @@ if (bot) {
             reply_markup: {
               inline_keyboard: [
                 [
-                  { text: 'Doskani qulflash', callback_data: `action_lock:${singleRoom.id}` },
+                  { text: 'Doskani qulflaş', callback_data: `action_lock:${singleRoom.id}` },
                   { text: '+10 daqiqa', callback_data: `action_extend:${singleRoom.id}` }
                 ],
-                [{ text: 'Doskalar ro\'yxatiga qaytish', callback_data: 'show_board_list' }]
+                [{ text: 'Doskalar rōyxatiga qaytiş', callback_data: 'show_board_list' }]
               ]
             }
           }
@@ -1447,7 +1471,7 @@ if (bot) {
 
       return bot.sendMessage(
         chatId,
-        `<b>Qaysi xonadagi doskani ochmoqchisiz?</b>\n\nIltimos, dars o'tadigan xonangizni tanlang:`,
+        `<b>Qaysi xonadagi doskani oçmoqçisiz?</b>\n\nIltimos, dars ōtadigan xonangizni tanlang:`,
         {
           parse_mode: 'HTML',
           reply_markup: buildRoomSelectionKeyboard('unlock_room', false)
@@ -1455,13 +1479,15 @@ if (bot) {
       );
     }
 
-    // 3. Doskani qulflash
+    // 3. Doskani qulflaş
     if (
+      text === 'Doskani qulflaş' ||
       text === 'Doskani qulflash' ||
       text === 'Doskani qulflash (Bloklash)' ||
-      text.toLowerCase().includes('qulflash') ||
+      lowerText.includes('qulflaş') ||
+      lowerText.includes('qulflash') ||
       text.startsWith('/lock') ||
-      text.toLowerCase() === 'qulf'
+      lowerText === 'qulf'
     ) {
       const explicitArg = text.startsWith('/lock') ? text.replace('/lock', '').trim() : '';
       if (explicitArg) {
@@ -1476,13 +1502,13 @@ if (bot) {
           logAccess(userId, displayName, role, `Doska qulflandi: ${matched.name}`);
           return bot.sendMessage(
             chatId,
-            `<b>Doska qulflandi</b>\n${DIVIDER}\nXona: <b>${escapeHtml(matched.name)}</b>\nMas'ul: <b>${escapeHtml(displayName)}</b>\nVaqt: <code>${getFormattedTime()}</code>`,
+            `<b>Doska qulflandi</b>\n${DIVIDER}\nXona: <b>${escapeHtml(matched.name)}</b>\nMas’ul: <b>${escapeHtml(displayName)}</b>\nVaqt: <code>${getFormattedTime()}</code>`,
             {
               parse_mode: 'HTML',
               reply_markup: {
                 inline_keyboard: [
-                  [{ text: 'Darsni boshlash (45 min)', callback_data: `action_unlock:${matched.id}` }],
-                  [{ text: 'Doskalar ro\'yxatiga qaytish', callback_data: 'show_board_list' }]
+                  [{ text: 'Darsni boşlaş (45 min)', callback_data: `action_unlock:${matched.id}` }],
+                  [{ text: 'Doskalar rōyxatiga qaytiş', callback_data: 'show_board_list' }]
                 ]
               }
             }
@@ -1491,7 +1517,7 @@ if (bot) {
       }
 
       if (db.rooms.length === 0 && connectedBoards.size === 0) {
-        return bot.sendMessage(chatId, 'Hozircha serverga ulangan doska mavjud emas.');
+        return bot.sendMessage(chatId, 'Hozirça serverga ulangan doska mavjud emas.');
       }
 
       if (db.rooms.length === 1 && connectedBoards.size <= 1) {
@@ -1501,13 +1527,13 @@ if (bot) {
         logAccess(userId, displayName, role, `Doska qulflandi: ${singleRoom.name}`);
         return bot.sendMessage(
           chatId,
-          `<b>Doska qulflandi</b>\n${DIVIDER}\nXona: <b>${escapeHtml(singleRoom.name)}</b>\nMas'ul: <b>${escapeHtml(displayName)}</b>\nVaqt: <code>${getFormattedTime()}</code>`,
+          `<b>Doska qulflandi</b>\n${DIVIDER}\nXona: <b>${escapeHtml(singleRoom.name)}</b>\nMas’ul: <b>${escapeHtml(displayName)}</b>\nVaqt: <code>${getFormattedTime()}</code>`,
           {
             parse_mode: 'HTML',
             reply_markup: {
               inline_keyboard: [
-                [{ text: 'Darsni boshlash (45 min)', callback_data: `action_unlock:${singleRoom.id}` }],
-                [{ text: 'Doskalar ro\'yxatiga qaytish', callback_data: 'show_board_list' }]
+                [{ text: 'Darsni boşlaş (45 min)', callback_data: `action_unlock:${singleRoom.id}` }],
+                [{ text: 'Doskalar rōyxatiga qaytiş', callback_data: 'show_board_list' }]
               ]
             }
           }
@@ -1516,7 +1542,7 @@ if (bot) {
 
       return bot.sendMessage(
         chatId,
-        `<b>Qaysi xonadagi doskani qulflamoqchisiz?</b>`,
+        `<b>Qaysi xonadagi doskani qulflamoqçisiz?</b>`,
         {
           parse_mode: 'HTML',
           reply_markup: buildRoomSelectionKeyboard('lock_room', true)
@@ -1524,8 +1550,13 @@ if (bot) {
       );
     }
 
-    // 4. +10 daqiqa qo'shish
-    if (text === '+10 daqiqa qo\'shish' || text.startsWith('/extend') || text.includes('10 daqiqa')) {
+    // 4. +10 daqiqa qōşiş
+    if (
+      text === '+10 daqiqa qōşiş' ||
+      text === '+10 daqiqa qo\'shish' ||
+      text.startsWith('/extend') ||
+      text.includes('10 daqiqa')
+    ) {
       const explicitArg = text.startsWith('/extend') ? text.replace('/extend', '').trim() : '';
       if (explicitArg) {
         const matched = db.rooms.find(
@@ -1535,33 +1566,35 @@ if (bot) {
         );
         if (matched) {
           enqueueCommandForTarget(matched.id, { type: 'EXTEND', minutes: 10, targetRoomId: matched.id });
-          logAccess(userId, displayName, role, `+10 daqiqa qo'shildi: ${matched.name}`);
+          logAccess(userId, displayName, role, `+10 daqiqa qōşildi: ${matched.name}`);
           return bot.sendMessage(
             chatId,
             `<b>Dars vaqti 10 daqiqaga uzaytirildi</b>\n${DIVIDER}\nXona: <b>${escapeHtml(matched.name)}</b>\nVaqt: <code>${getFormattedTime()}</code>`,
-            { parse_mode: 'HTML' }
+            { parse_mode: 'HTML', reply_markup: buildMainKeyboard(role) }
           );
         }
       }
 
       if (db.rooms.length === 0 && connectedBoards.size === 0) {
-        return bot.sendMessage(chatId, 'Hozircha serverga ulangan doska mavjud emas.');
+        return bot.sendMessage(chatId, 'Hozirça serverga ulangan doska mavjud emas.', {
+          reply_markup: buildMainKeyboard(role)
+        });
       }
 
       if (db.rooms.length === 1 && connectedBoards.size <= 1) {
         const singleRoom = db.rooms[0];
         enqueueCommandForTarget(singleRoom.id, { type: 'EXTEND', minutes: 10, targetRoomId: singleRoom.id });
-        logAccess(userId, displayName, role, `+10 daqiqa qo'shildi: ${singleRoom.name}`);
+        logAccess(userId, displayName, role, `+10 daqiqa qōşildi: ${singleRoom.name}`);
         return bot.sendMessage(
           chatId,
           `<b>Dars vaqti 10 daqiqaga uzaytirildi</b>\n${DIVIDER}\nXona: <b>${escapeHtml(singleRoom.name)}</b>\nVaqt: <code>${getFormattedTime()}</code>`,
-          { parse_mode: 'HTML' }
+          { parse_mode: 'HTML', reply_markup: buildMainKeyboard(role) }
         );
       }
 
       return bot.sendMessage(
         chatId,
-        `<b>Qaysi xonadagi darsga +10 daqiqa qo'shmoqchisiz?</b>`,
+        `<b>Qaysi xonadagi darsga +10 daqiqa qōşmoqçisiz?</b>`,
         {
           parse_mode: 'HTML',
           reply_markup: buildRoomSelectionKeyboard('action_extend', true)
@@ -1570,37 +1603,42 @@ if (bot) {
     }
 
     // 5. Doskalar holati
-    if (text === 'Doskalar holati' || text === 'Doskalar ro\'yxati va holati' || text === '/status') {
+    if (
+      text === 'Doskalar holati' ||
+      text === 'Doskalar rōyxati va holati' ||
+      text === 'Doskalar ro\'yxati va holati' ||
+      text === '/status'
+    ) {
       return renderBoardList(chatId, null, role);
     }
 
-    // 6. Xonalar ro'yxati
-    if (text === 'Xonalar ro\'yxati' || text === '/rooms') {
+    // 6. Xonalar rōyxati
+    if (text === 'Xonalar rōyxati' || text === 'Xonalar ro\'yxati' || text === '/rooms') {
       if (role !== 'SUPER_ADMIN' && role !== 'IT_ADMIN') {
-        return bot.sendMessage(chatId, 'Bu amal faqat Super Admin va IT Adminlar uchun.');
+        return bot.sendMessage(chatId, 'Bu amal faqat Super Admin va IT Adminlar uçun.');
       }
       return renderRoomsManagement(chatId);
     }
 
-    // 7. Yangi xona qo'shish tugmasi
-    if (text === 'Yangi xona qo\'shish') {
+    // 7. Yangi xona qōşiş tugmasi
+    if (text === 'Yangi xona qōşiş' || text === 'Yangi xona qo\'shish') {
       if (role !== 'SUPER_ADMIN' && role !== 'IT_ADMIN') {
-        return bot.sendMessage(chatId, 'Bu amal faqat Super Admin va IT Adminlar uchun.');
+        return bot.sendMessage(chatId, 'Bu amal faqat Super Admin va IT Adminlar uçun.');
       }
 
       const unassigned = getUnassignedBoards();
       const inline_keyboard = unassigned.map(({ key }) => [
-        { text: `${key} ga xona nomi berish`, callback_data: `cmd_setup_board:${key}` }
+        { text: `${key} ga xona nomi beriş`, callback_data: `cmd_setup_board:${key}` }
       ]);
-      inline_keyboard.push([{ text: 'Qo\'lda ID / MAC kiritish', callback_data: 'start_manual_room_add' }]);
-      inline_keyboard.push([{ text: 'Doskalar ro\'yxatiga qaytish', callback_data: 'show_board_list' }]);
+      inline_keyboard.push([{ text: 'Qōlda ID / MAC kiritiş', callback_data: 'start_manual_room_add' }]);
+      inline_keyboard.push([{ text: 'Doskalar rōyxatiga qaytiş', callback_data: 'show_board_list' }]);
 
       const body =
         unassigned.length > 0
-          ? `<b>Aniqlangan yangi doskalar (${unassigned.length} ta)</b>\n${DIVIDER}\nQuyidagi doskalar tarmoqqa ulangan, ammo xona biriktirilmagan. Tanlang yoki qo'lda kiriting:`
-          : `<b>Yangi xona (doska) qo'shish</b>\n${DIVIDER}\n` +
-            `1. Yangi doskada SmartBoard ilovasini ishga tushiring — bot avtomatik xabar yuboradi.\n` +
-            `2. Yoki quyidagi <b>"Qo'lda ID / MAC kiritish"</b> tugmasini bosib doskani 2 qadamda qo'shing.\n\n` +
+          ? `<b>Aniqlangan yangi doskalar (${unassigned.length} ta)</b>\n${DIVIDER}\nQuyidagi doskalar tarmoqqa ulangan, ammo xona biriktirilmagan. Tanlang yoki qōlda kiriting:`
+          : `<b>Yangi xona (doska) qōşiş</b>\n${DIVIDER}\n` +
+            `1. Yangi doskada SmartBoard ilovasini işga tuşiring — bot avtomatik xabar yuboradi.\n` +
+            `2. Yoki quyidagi <b>"Qōlda ID / MAC kiritiş"</b> tugmasini bosib doskani 2 qadamda qōşing.\n\n` +
             `<i>Tezkor buyruq formati:</i>\n<code>/add_room &lt;MAC_MANZIL&gt; &lt;XONA_NOMI&gt;</code>`;
 
       return bot.sendMessage(chatId, body, {
@@ -1609,10 +1647,10 @@ if (bot) {
       });
     }
 
-    // 7.1 Qo'lda buyruq orqali xona qo'shish
+    // 7.1 Qōlda buyruq orqali xona qōşiş
     if (text.startsWith('/add_room')) {
       if (role !== 'SUPER_ADMIN' && role !== 'IT_ADMIN') {
-        return bot.sendMessage(chatId, 'Bu amal faqat Super Admin va IT Adminlar uchun.');
+        return bot.sendMessage(chatId, 'Bu amal faqat Super Admin va IT Adminlar uçun.');
       }
       const rawArgs = text.replace('/add_room', '').trim();
       if (!rawArgs) {
@@ -1626,7 +1664,7 @@ if (bot) {
           `<b>1-qadam: Qurilma ID (MAC) manzilini kiriting</b>\n${DIVIDER}\n` +
             `Doska ekranidagi Qurilma ID yoki MAC manzilni yozib yuboring:\n` +
             `<i>(Masalan: 00:1A:2B:3C:4D:5E yoki BOARD_A1B2C3)</i>\n\n` +
-            `Bekor qilish: <code>/cancel</code>`,
+            `Bekor qiliş: <code>/cancel</code>`,
           { parse_mode: 'HTML' }
         );
       }
@@ -1638,7 +1676,7 @@ if (bot) {
       if (!roomId || !isValidDeviceIdInput(roomId)) {
         return bot.sendMessage(
           chatId,
-          `<b>Xona qo'shish formati:</b>\n\n<code>/add_room &lt;QURILMA_MAC_ID&gt; &lt;XONA_NOMI&gt;</code>\n\nMisol:\n<code>/add_room 00:1A:2B:3C:4D:5E 101-Fizika xonasi</code>`,
+          `<b>Xona qōşiş formati:</b>\n\n<code>/add_room &lt;QURILMA_MAC_ID&gt; &lt;XONA_NOMI&gt;</code>\n\nMisol:\n<code>/add_room 00:1A:2B:3C:4D:5E 101-Fizika xonasi</code>`,
           { parse_mode: 'HTML' }
         );
       }
@@ -1659,10 +1697,10 @@ if (bot) {
       return saveRoomAndNotify(chatId, userId, displayName, role, roomId, roomName);
     }
 
-    // 8. Xonani o'chirish
+    // 8. Xonani ōçiriş
     if (text.startsWith('/del_room')) {
       if (role !== 'SUPER_ADMIN' && role !== 'IT_ADMIN') {
-        return bot.sendMessage(chatId, 'Bu amal faqat Super Admin va IT Adminlar uchun.');
+        return bot.sendMessage(chatId, 'Bu amal faqat Super Admin va IT Adminlar uçun.');
       }
       const targetId = normalizeId(text.replace('/del_room', ''));
       if (!targetId) {
@@ -1670,28 +1708,28 @@ if (bot) {
       }
       const removed = removeRoomById(targetId);
       if (removed) {
-        logAccess(userId, displayName, role, `Xona o'chirildi: ${removed.name} (${removed.id})`);
+        logAccess(userId, displayName, role, `Xona ōçirildi: ${removed.name} (${removed.id})`);
         return bot.sendMessage(
           chatId,
-          `Xona (<b>${escapeHtml(removed.name)}</b> — <code>${escapeHtml(removed.id)}</code>) ro'yxatdan o'chirildi.`,
+          `Xona (<b>${escapeHtml(removed.name)}</b> — <code>${escapeHtml(removed.id)}</code>) rōyxatdan ōçirildi.`,
           { parse_mode: 'HTML' }
         );
       }
       return bot.sendMessage(chatId, `Xona topilmadi: <code>${escapeHtml(targetId)}</code>`, { parse_mode: 'HTML' });
     }
 
-    // 9. O'qituvchilar ro'yxati
-    if (text === 'O\'qituvchilar' || text === '/teachers') {
+    // 9. Ōqituvçilar rōyxati
+    if (text === 'Ōqituvçilar' || text === 'O\'qituvchilar' || text === '/teachers') {
       if (role !== 'SUPER_ADMIN' && role !== 'IT_ADMIN') {
-        return bot.sendMessage(chatId, 'Bu amal faqat Super Admin va IT Adminlar uchun.');
+        return bot.sendMessage(chatId, 'Bu amal faqat Super Admin va IT Adminlar uçun.');
       }
       return renderTeachersManagement(chatId);
     }
 
-    // 10. O'qituvchi qo'shish
+    // 10. Ōqituvçi qōşiş
     if (text.startsWith('/add_teacher')) {
       if (role !== 'SUPER_ADMIN' && role !== 'IT_ADMIN') {
-        return bot.sendMessage(chatId, 'Bu amal faqat Super Admin va IT Adminlar uchun.');
+        return bot.sendMessage(chatId, 'Bu amal faqat Super Admin va IT Adminlar uçun.');
       }
       const parts = text.replace('/add_teacher', '').trim().split(/\s+/);
       const targetId = parseInt(parts[0], 10);
@@ -1700,7 +1738,7 @@ if (bot) {
       if (!targetId || targetId <= 0 || !teacherName) {
         return bot.sendMessage(
           chatId,
-          `Format: <code>/add_teacher &lt;Telegram_ID&gt; &lt;F.I.SH&gt;</code>\nMisol:\n<code>/add_teacher 12345678 Ali Valiyev</code>`,
+          `Format: <code>/add_teacher &lt;Telegram_ID&gt; &lt;F.I.Ş&gt;</code>\nMisol:\n<code>/add_teacher 12345678 Ali Valiyev</code>`,
           { parse_mode: 'HTML' }
         );
       }
@@ -1712,41 +1750,41 @@ if (bot) {
         db.teachers.push({ id: targetId, name: teacherName, addedAt: getFormattedTime() });
       }
       saveDatabase(db);
-      logAccess(userId, displayName, role, `O'qituvchi qo'shildi: ${teacherName} (${targetId})`);
+      logAccess(userId, displayName, role, `Ōqituvçi qōşildi: ${teacherName} (${targetId})`);
       return bot.sendMessage(
         chatId,
-        `O'qituvchi (<b>${escapeHtml(teacherName)}</b> — <code>${targetId}</code>) muvaffaqiyatli saqlandi.`,
+        `Ōqituvçi (<b>${escapeHtml(teacherName)}</b> — <code>${targetId}</code>) muvaffaqiyatli saqlandi.`,
         { parse_mode: 'HTML' }
       );
     }
 
-    // 11. O'qituvchini o'chirish
+    // 11. Ōqituvçini ōçiriş
     if (text.startsWith('/del_teacher')) {
       if (role !== 'SUPER_ADMIN' && role !== 'IT_ADMIN') {
-        return bot.sendMessage(chatId, 'Bu amal faqat Super Admin va IT Adminlar uchun.');
+        return bot.sendMessage(chatId, 'Bu amal faqat Super Admin va IT Adminlar uçun.');
       }
       const targetId = parseInt(text.replace('/del_teacher', '').trim(), 10);
       const index = db.teachers.findIndex((t) => Number(t.id) === targetId);
       if (index !== -1) {
         const removed = db.teachers.splice(index, 1)[0];
         saveDatabase(db);
-        logAccess(userId, displayName, role, `O'qituvchi o'chirildi: ${removed.name} (${targetId})`);
-        return bot.sendMessage(chatId, `O'qituvchi (<b>${escapeHtml(removed.name)}</b>) o'chirildi.`, { parse_mode: 'HTML' });
+        logAccess(userId, displayName, role, `Ōqituvçi ōçirildi: ${removed.name} (${targetId})`);
+        return bot.sendMessage(chatId, `Ōqituvçi (<b>${escapeHtml(removed.name)}</b>) ōçirildi.`, { parse_mode: 'HTML' });
       }
-      return bot.sendMessage(chatId, 'O\'qituvchi topilmadi.');
+      return bot.sendMessage(chatId, 'Ōqituvçi topilmadi.');
     }
 
-    // 12. IT Adminlar boshqaruvi (Super Admin uchun)
+    // 12. IT Adminlar boşqaruvi (Super Admin uçun)
     if (text === 'IT Adminlar' || text === '/admins') {
       if (role !== 'SUPER_ADMIN') {
-        return bot.sendMessage(chatId, `Bu bo'lim faqat Bosh Super Admin (ID: ${SUPER_ADMIN_ID}) uchun.`);
+        return bot.sendMessage(chatId, `Bu bōlim faqat Boş Super Admin (ID: ${SUPER_ADMIN_ID}) uçun.`);
       }
       return renderAdminsManagement(chatId);
     }
 
     if (text.startsWith('/add_admin')) {
       if (role !== 'SUPER_ADMIN') {
-        return bot.sendMessage(chatId, 'Bu amal faqat Bosh Super Admin uchun.');
+        return bot.sendMessage(chatId, 'Bu amal faqat Boş Super Admin uçun.');
       }
       const parts = text.replace('/add_admin', '').trim().split(/\s+/);
       const targetId = parseInt(parts[0], 10);
@@ -1777,47 +1815,52 @@ if (bot) {
 
     if (text.startsWith('/del_admin')) {
       if (role !== 'SUPER_ADMIN') {
-        return bot.sendMessage(chatId, 'Bu amal faqat Bosh Super Admin uchun.');
+        return bot.sendMessage(chatId, 'Bu amal faqat Boş Super Admin uçun.');
       }
       const targetId = parseInt(text.replace('/del_admin', '').trim(), 10);
       const index = db.itAdmins.findIndex((a) => Number(a.id) === targetId);
       if (index !== -1) {
         const removed = db.itAdmins.splice(index, 1)[0];
         saveDatabase(db);
-        logAccess(userId, displayName, role, `IT Admin o'chirildi: ${removed.name} (${targetId})`);
-        return bot.sendMessage(chatId, `IT Admin (<b>${escapeHtml(removed.name)}</b>) o'chirildi.`, { parse_mode: 'HTML' });
+        logAccess(userId, displayName, role, `IT Admin ōçirildi: ${removed.name} (${targetId})`);
+        return bot.sendMessage(chatId, `IT Admin (<b>${escapeHtml(removed.name)}</b>) ōçirildi.`, { parse_mode: 'HTML' });
       }
       return bot.sendMessage(chatId, 'IT Admin topilmadi.');
     }
 
-    // 13. Kirish jurnali
-    if (text === 'Kirish jurnali' || text === '/logs') {
+    // 13. Kiriş jurnali
+    if (text === 'Kiriş jurnali' || text === 'Kirish jurnali' || text === '/logs') {
       if (role !== 'SUPER_ADMIN' && role !== 'IT_ADMIN') {
-        return bot.sendMessage(chatId, 'Bu amal faqat Super Admin va IT Adminlar uchun.');
+        return bot.sendMessage(chatId, 'Bu amal faqat Super Admin va IT Adminlar uçun.');
       }
       const logs = db.logs.slice(0, 15);
       if (logs.length === 0) {
-        return bot.sendMessage(chatId, 'Hozircha kirish jurnali bo\'sh.');
+        return bot.sendMessage(chatId, 'Hozirça kiriş jurnali bōş.', {
+          reply_markup: buildMainKeyboard(role)
+        });
       }
-      let logMsg = `<b>Tizimga kirish jurnali (Oxirgi 15 ta)</b>\n${DIVIDER}\n\n`;
+      let logMsg = `<b>Tizimga kiriş jurnali (Oxirgi 15 ta)</b>\n${DIVIDER}\n\n`;
       logs.forEach((l, idx) => {
         logMsg +=
           `${idx + 1}. [<code>${escapeHtml(l.timestamp)}</code>] <b>${escapeHtml(l.userName)}</b>\n` +
           `   Amal: <i>${escapeHtml(l.action)}</i>\n\n`;
       });
-      return bot.sendMessage(chatId, logMsg, { parse_mode: 'HTML' });
+      return bot.sendMessage(chatId, logMsg, {
+        parse_mode: 'HTML',
+        reply_markup: buildMainKeyboard(role)
+      });
     }
 
-    // Noma'lum matn bo'lsa, asosiy menyuni ko'rsatish
+    // Noma’lum matn bōlsa, asosiy menyuni kōrsatiş
     return bot.sendMessage(
       chatId,
-      `Buyruq tushunilmadi. Quyidagi tugmalardan foydalaning yoki <code>/start</code> bosing:`,
+      `Buyruq tuşunilmadi. Quyidagi tugmalardan foydalaning yoki <code>/start</code> bosing:`,
       { parse_mode: 'HTML', reply_markup: buildMainKeyboard(role) }
     );
   });
 
   // ==========================================
-  // INLINE TUGMALAR (CALLBACK QUERY) TINGLOVCHISI
+  // INLINE TUGMALAR (CALLBACK QUERY) TINGLOVÇISI
   // ==========================================
   bot.on('callback_query', async (query) => {
     const chatId = query.message && query.message.chat ? query.message.chat.id : query.from.id;
@@ -1831,31 +1874,31 @@ if (bot) {
 
     const { isAuthorized, role, name: customName } = checkUserRole(userId);
     const userName =
-      [query.from.first_name, query.from.last_name].filter(Boolean).join(' ') || `Foydalanuvchi (${userId})`;
+      [query.from.first_name, query.from.last_name].filter(Boolean).join(' ') || `Foydalanuvçi (${userId})`;
     const displayName = customName || userName;
 
     if (!isAuthorized) {
-      return bot.sendMessage(chatId, 'Sizda ushbu tizimdan foydalanish ruxsati yo\'q.');
+      return bot.sendMessage(chatId, 'Sizda uşbu tizimdan foydalaniş ruxsati yōq.');
     }
 
-    // 1. Doskalar ro'yxatiga qaytish / Bekor qilish
+    // 1. Doskalar rōyxatiga qaytiş / Bekor qiliş
     if (data === 'show_board_list' || data === 'cmd_cancel') {
       chatStates.delete(chatId);
       return renderBoardList(chatId, messageId, role);
     }
 
-    // 2. Doskani tanlash va boshqaruv kartasi
+    // 2. Doskani tanlaş va boşqaruv kartasi
     if (data.startsWith('select_board:')) {
       const targetRoomId = normalizeId(data.replace('select_board:', ''));
       return renderBoardDetails(chatId, targetRoomId, messageId);
     }
 
-    // 3. Doskani ochish
+    // 3. Doskani oçiş
     if (data.startsWith('action_unlock:') || data.startsWith('unlock_room:')) {
       const targetRoomId = normalizeId(data.replace('action_unlock:', '').replace('unlock_room:', ''));
       const isAll = targetRoomId === 'ALL';
       const room = db.rooms.find((r) => normalizeId(r.id) === targetRoomId);
-      const roomTitle = isAll ? 'Barcha doskalar' : (room ? room.name : targetRoomId);
+      const roomTitle = isAll ? 'Barça doskalar' : (room ? room.name : targetRoomId);
 
       if (isAll) {
         broadcastCommand({
@@ -1873,33 +1916,33 @@ if (bot) {
       }
 
       trackActiveLesson(targetRoomId, chatId, displayName, roomTitle);
-      logAccess(userId, displayName, role, `Dars boshlandi (Ochildi): ${roomTitle} (45 daqiqa)`);
+      logAccess(userId, displayName, role, `Dars boşlandi (Oçildi): ${roomTitle} (45 daqiqa)`);
 
       const confirmText =
-        `<b>Interaktiv Doska ochildi</b>\n` +
+        `<b>Interaktiv Doska oçildi</b>\n` +
         `${DIVIDER}\n` +
         `Xona: <b>${escapeHtml(roomTitle)}</b>\n` +
-        `O'qituvchi: <b>${escapeHtml(displayName)}</b>\n` +
+        `Ōqituvçi: <b>${escapeHtml(displayName)}</b>\n` +
         `Dars vaqti: <b>45 daqiqa</b>\n` +
         `Vaqt: <code>${getFormattedTime()}</code>\n\n` +
-        `<i>Boshqarish uchun tugmalardan foydalaning:</i>`;
+        `<i>Boşqariş uçun tugmalardan foydalaning:</i>`;
 
       const inline_keyboard = [
         [
-          { text: 'Doskani qulflash', callback_data: `action_lock:${targetRoomId}` },
+          { text: 'Doskani qulflaş', callback_data: `action_lock:${targetRoomId}` },
           { text: '+10 daqiqa', callback_data: `action_extend:${targetRoomId}` }
         ],
-        [{ text: 'Doskalar ro\'yxatiga qaytish', callback_data: 'show_board_list' }]
+        [{ text: 'Doskalar rōyxatiga qaytiş', callback_data: 'show_board_list' }]
       ];
       return sendOrEdit(chatId, confirmText, { inline_keyboard }, messageId);
     }
 
-    // 4. Doskani qulflash
+    // 4. Doskani qulflaş
     if (data.startsWith('action_lock:') || data.startsWith('lock_room:')) {
       const targetRoomId = normalizeId(data.replace('action_lock:', '').replace('lock_room:', ''));
       const isAll = targetRoomId === 'ALL';
       const room = db.rooms.find((r) => normalizeId(r.id) === targetRoomId);
-      const roomTitle = isAll ? 'Barcha doskalar' : (room ? room.name : targetRoomId);
+      const roomTitle = isAll ? 'Barça doskalar' : (room ? room.name : targetRoomId);
 
       if (isAll) {
         broadcastCommand({ type: 'LOCK' });
@@ -1914,23 +1957,23 @@ if (bot) {
         `<b>Doska qulflandi</b>\n` +
         `${DIVIDER}\n` +
         `Xona: <b>${escapeHtml(roomTitle)}</b>\n` +
-        `Mas'ul: <b>${escapeHtml(displayName)}</b>\n` +
+        `Mas’ul: <b>${escapeHtml(displayName)}</b>\n` +
         `Vaqt: <code>${getFormattedTime()}</code>\n\n` +
-        `<i>Qayta ochish yoki ro'yxatga qaytish:</i>`;
+        `<i>Qayta oçiş yoki rōyxatga qaytiş:</i>`;
 
       const inline_keyboard = [
-        [{ text: 'Darsni boshlash (45 min)', callback_data: `action_unlock:${targetRoomId}` }],
-        [{ text: 'Doskalar ro\'yxatiga qaytish', callback_data: 'show_board_list' }]
+        [{ text: 'Darsni boşlaş (45 min)', callback_data: `action_unlock:${targetRoomId}` }],
+        [{ text: 'Doskalar rōyxatiga qaytiş', callback_data: 'show_board_list' }]
       ];
       return sendOrEdit(chatId, confirmText, { inline_keyboard }, messageId);
     }
 
-    // 5. Vaqt uzaytirish
+    // 5. Vaqt uzaytiriş
     if (data.startsWith('action_extend:')) {
       const targetRoomId = normalizeId(data.replace('action_extend:', ''));
       const isAll = targetRoomId === 'ALL';
       const room = db.rooms.find((r) => normalizeId(r.id) === targetRoomId);
-      const roomTitle = isAll ? 'Barcha doskalar' : (room ? room.name : targetRoomId);
+      const roomTitle = isAll ? 'Barça doskalar' : (room ? room.name : targetRoomId);
 
       if (isAll) {
         broadcastCommand({ type: 'EXTEND', minutes: 10 });
@@ -1938,28 +1981,28 @@ if (bot) {
         enqueueCommandForTarget(targetRoomId, { type: 'EXTEND', minutes: 10, targetRoomId });
       }
 
-      logAccess(userId, displayName, role, `+10 daqiqa qo'shildi: ${roomTitle}`);
+      logAccess(userId, displayName, role, `+10 daqiqa qōşildi: ${roomTitle}`);
 
       const confirmText =
         `<b>Dars vaqti 10 daqiqaga uzaytirildi</b>\n` +
         `${DIVIDER}\n` +
         `Xona: <b>${escapeHtml(roomTitle)}</b>\n` +
-        `Mas'ul: <b>${escapeHtml(displayName)}</b>\n` +
+        `Mas’ul: <b>${escapeHtml(displayName)}</b>\n` +
         `Vaqt: <code>${getFormattedTime()}</code>`;
 
       const inline_keyboard = [
         [
-          { text: 'Doskani qulflash', callback_data: `action_lock:${targetRoomId}` },
-          { text: 'Doskalar ro\'yxatiga qaytish', callback_data: 'show_board_list' }
+          { text: 'Doskani qulflaş', callback_data: `action_lock:${targetRoomId}` },
+          { text: 'Doskalar rōyxatiga qaytiş', callback_data: 'show_board_list' }
         ]
       ];
       return sendOrEdit(chatId, confirmText, { inline_keyboard }, messageId);
     }
 
-    // 6. Yangi doskaga xona nomi kiritish (Avtomatik aniqlangan doskadan)
+    // 6. Yangi doskaga xona nomi kiritiş (Avtomatik aniqlangan doskadan)
     if (data.startsWith('cmd_setup_board:')) {
       if (role !== 'SUPER_ADMIN' && role !== 'IT_ADMIN') {
-        return bot.sendMessage(chatId, 'Bu amal faqat Super Admin va IT Adminlar uchun.');
+        return bot.sendMessage(chatId, 'Bu amal faqat Super Admin va IT Adminlar uçun.');
       }
       const targetId = normalizeId(data.replace('cmd_setup_board:', ''));
       chatStates.set(chatId, {
@@ -1970,24 +2013,24 @@ if (bot) {
 
       return bot.sendMessage(
         chatId,
-        `<b>Doskani xonaga biriktirish</b>\n` +
+        `<b>Doskani xonaga biriktiriş</b>\n` +
           `${DIVIDER}\n` +
           `Qurilma ID: <code>${escapeHtml(targetId)}</code>\n\n` +
-          `Iltimos, ushbu doska o'rnatilgan <b>xona nomini</b> yozib yuboring:\n` +
+          `Iltimos, uşbu doska ōrnatilgan <b>xona nomini</b> yozib yuboring:\n` +
           `<i>(Masalan: 101-Fizika yoki 204-Informatika)</i>`,
         {
           parse_mode: 'HTML',
           reply_markup: {
-            inline_keyboard: [[{ text: 'Bekor qilish', callback_data: 'cmd_cancel' }]]
+            inline_keyboard: [[{ text: 'Bekor qiliş', callback_data: 'cmd_cancel' }]]
           }
         }
       );
     }
 
-    // 7. Qo'lda 2 bosqichli xona qo'shish (1. ID -> 2. Xona nomi)
+    // 7. Qōlda 2 bosqiçli xona qōşiş (1. ID -> 2. Xona nomi)
     if (data === 'start_manual_room_add') {
       if (role !== 'SUPER_ADMIN' && role !== 'IT_ADMIN') {
-        return bot.sendMessage(chatId, 'Bu amal faqat Super Admin va IT Adminlar uchun.');
+        return bot.sendMessage(chatId, 'Bu amal faqat Super Admin va IT Adminlar uçun.');
       }
       chatStates.set(chatId, {
         step: 'AWAITING_MANUAL_MAC',
@@ -1999,34 +2042,34 @@ if (bot) {
         chatId,
         `<b>1-qadam: Qurilma ID (MAC) manzilini kiriting</b>\n` +
           `${DIVIDER}\n` +
-          `Yangi xona uchun doskaning MAC manzilini yoki Qurilma ID sini yozib yuboring:\n` +
+          `Yangi xona uçun doskaning MAC manzilini yoki Qurilma ID sini yozib yuboring:\n` +
           `<i>(Masalan: 00:1A:2B:3C:4D:5E yoki BOARD_123ABC)</i>`,
         {
           parse_mode: 'HTML',
           reply_markup: {
-            inline_keyboard: [[{ text: 'Bekor qilish', callback_data: 'cmd_cancel' }]]
+            inline_keyboard: [[{ text: 'Bekor qiliş', callback_data: 'cmd_cancel' }]]
           }
         }
       );
     }
 
-    // 8. Xonani inline tugma orqali o'chirish
+    // 8. Xonani inline tugma orqali ōçiriş
     if (data.startsWith('del_room:')) {
       if (role !== 'SUPER_ADMIN' && role !== 'IT_ADMIN') {
-        return bot.sendMessage(chatId, 'Bu amal faqat Super Admin va IT Adminlar uchun.');
+        return bot.sendMessage(chatId, 'Bu amal faqat Super Admin va IT Adminlar uçun.');
       }
       const targetId = normalizeId(data.replace('del_room:', ''));
       const removed = removeRoomById(targetId);
       if (removed) {
-        logAccess(userId, displayName, role, `Xona o'chirildi: ${removed.name} (${removed.id})`);
+        logAccess(userId, displayName, role, `Xona ōçirildi: ${removed.name} (${removed.id})`);
       }
       return renderRoomsManagement(chatId, messageId);
     }
 
-    // 9. O'qituvchi qo'shish / o'chirish inline oqimi
+    // 9. Ōqituvçi qōşiş / ōçiriş inline oqimi
     if (data === 'start_add_teacher') {
       if (role !== 'SUPER_ADMIN' && role !== 'IT_ADMIN') {
-        return bot.sendMessage(chatId, 'Bu amal faqat Super Admin va IT Adminlar uchun.');
+        return bot.sendMessage(chatId, 'Bu amal faqat Super Admin va IT Adminlar uçun.');
       }
       chatStates.set(chatId, {
         step: 'AWAITING_TEACHER_INPUT',
@@ -2035,13 +2078,13 @@ if (bot) {
       });
       return bot.sendMessage(
         chatId,
-        `<b>Yangi o'qituvchi qo'shish</b>\n${DIVIDER}\n` +
-          `O'qituvchining Telegram ID raqami va F.I.SH ni bitta xabarda yuboring:\n` +
+        `<b>Yangi ōqituvçi qōşiş</b>\n${DIVIDER}\n` +
+          `Ōqituvçining Telegram ID raqami va F.I.Ş ni bitta xabarda yuboring:\n` +
           `<i>Misol:</i> <code>123456789 Ali Valiyev</code>`,
         {
           parse_mode: 'HTML',
           reply_markup: {
-            inline_keyboard: [[{ text: 'Bekor qilish', callback_data: 'cmd_cancel' }]]
+            inline_keyboard: [[{ text: 'Bekor qiliş', callback_data: 'cmd_cancel' }]]
           }
         }
       );
@@ -2049,22 +2092,22 @@ if (bot) {
 
     if (data.startsWith('del_teacher:')) {
       if (role !== 'SUPER_ADMIN' && role !== 'IT_ADMIN') {
-        return bot.sendMessage(chatId, 'Bu amal faqat Super Admin va IT Adminlar uchun.');
+        return bot.sendMessage(chatId, 'Bu amal faqat Super Admin va IT Adminlar uçun.');
       }
       const targetId = parseInt(data.replace('del_teacher:', '').trim(), 10);
       const index = db.teachers.findIndex((t) => Number(t.id) === targetId);
       if (index !== -1) {
         const removed = db.teachers.splice(index, 1)[0];
         saveDatabase(db);
-        logAccess(userId, displayName, role, `O'qituvchi o'chirildi: ${removed.name} (${targetId})`);
+        logAccess(userId, displayName, role, `Ōqituvçi ōçirildi: ${removed.name} (${targetId})`);
       }
       return renderTeachersManagement(chatId, messageId);
     }
 
-    // 10. IT Admin qo'shish / o'chirish inline oqimi (Super Admin)
+    // 10. IT Admin qōşiş / ōçiriş inline oqimi (Super Admin)
     if (data === 'start_add_admin') {
       if (role !== 'SUPER_ADMIN') {
-        return bot.sendMessage(chatId, 'Bu amal faqat Bosh Super Admin uchun.');
+        return bot.sendMessage(chatId, 'Bu amal faqat Boş Super Admin uçun.');
       }
       chatStates.set(chatId, {
         step: 'AWAITING_ADMIN_INPUT',
@@ -2073,13 +2116,13 @@ if (bot) {
       });
       return bot.sendMessage(
         chatId,
-        `<b>Yangi IT Admin tayinlash</b>\n${DIVIDER}\n` +
+        `<b>Yangi IT Admin tayinlaş</b>\n${DIVIDER}\n` +
           `IT Admin Telegram ID raqami va ismini bitta xabarda yuboring:\n` +
           `<i>Misol:</i> <code>8223415949 Husniddin</code>`,
         {
           parse_mode: 'HTML',
           reply_markup: {
-            inline_keyboard: [[{ text: 'Bekor qilish', callback_data: 'cmd_cancel' }]]
+            inline_keyboard: [[{ text: 'Bekor qiliş', callback_data: 'cmd_cancel' }]]
           }
         }
       );
@@ -2087,14 +2130,14 @@ if (bot) {
 
     if (data.startsWith('del_admin:')) {
       if (role !== 'SUPER_ADMIN') {
-        return bot.sendMessage(chatId, 'Bu amal faqat Bosh Super Admin uchun.');
+        return bot.sendMessage(chatId, 'Bu amal faqat Boş Super Admin uçun.');
       }
       const targetId = parseInt(data.replace('del_admin:', '').trim(), 10);
       const index = db.itAdmins.findIndex((a) => Number(a.id) === targetId);
       if (index !== -1) {
         const removed = db.itAdmins.splice(index, 1)[0];
         saveDatabase(db);
-        logAccess(userId, displayName, role, `IT Admin o'chirildi: ${removed.name} (${targetId})`);
+        logAccess(userId, displayName, role, `IT Admin ōçirildi: ${removed.name} (${targetId})`);
       }
       return renderAdminsManagement(chatId, messageId);
     }
@@ -2102,11 +2145,11 @@ if (bot) {
 }
 
 // ==========================================
-// SERVERNI ISHGA TUSHIRISH
+// SERVERNI IŞGA TUŞIRIŞ
 // ==========================================
 app.listen(PORT, '0.0.0.0', () => {
   console.log('=========================================');
-  console.log('SmartBoard Render Server ishga tushdi!');
+  console.log('SmartBoard Render Server işga tuşdi!');
   console.log(`Port: ${PORT}`);
   console.log(`Super Admin ID: ${SUPER_ADMIN_ID}`);
   console.log(`Baza fayli: ${DB_FILE}`);

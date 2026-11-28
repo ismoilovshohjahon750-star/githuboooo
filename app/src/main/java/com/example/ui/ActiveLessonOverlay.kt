@@ -195,13 +195,13 @@ fun ActiveLessonOverlay(
                 ) {
                     Icon(
                         imageVector = Icons.Default.Lock,
-                        contentDescription = "Qulflash",
+                        contentDescription = "Qulflaş",
                         tint = Color.White,
                         modifier = Modifier.size(13.dp)
                     )
                     Spacer(modifier = Modifier.width(4.dp))
                     Text(
-                        text = "Qulflash",
+                        text = "Qulflaş",
                         fontSize = 12.sp,
                         fontWeight = FontWeight.Bold,
                         color = Color.White

@@ -11,7 +11,7 @@ object LessonSessionManager {
     val sessionTotalSeconds = MutableStateFlow(45 * 60)
     val isLocked = MutableStateFlow(true)
     val isPaused = MutableStateFlow(false)
-    val teacherName = MutableStateFlow("O'qituvchi")
+    val teacherName = MutableStateFlow("Ōqituvçi")
     val currentRoomId = MutableStateFlow("XONA-1")
     val botStatusText = MutableStateFlow("Kutilmoqda")
 

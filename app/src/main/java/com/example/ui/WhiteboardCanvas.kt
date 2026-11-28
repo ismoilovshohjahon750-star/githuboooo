@@ -258,13 +258,13 @@ fun WhiteboardCanvas(
                         ) {
                             Icon(
                                 imageVector = Icons.Default.Lock,
-                                contentDescription = "Qulflash",
+                                contentDescription = "Qulflaş",
                                 tint = Color.White,
                                 modifier = Modifier.size(12.dp)
                             )
                             Spacer(modifier = Modifier.width(4.dp))
                             Text(
-                                text = "Qulflash",
+                                text = "Qulflaş",
                                 fontSize = 11.sp,
                                 fontWeight = FontWeight.Bold,
                                 color = Color.White
@@ -277,7 +277,7 @@ fun WhiteboardCanvas(
                         ) {
                             Icon(
                                 imageVector = Icons.Default.Close,
-                                contentDescription = "Yopish",
+                                contentDescription = "Yopiş",
                                 tint = Color(0xFFF87171),
                                 modifier = Modifier.size(18.dp)
                             )
@@ -360,7 +360,7 @@ fun WhiteboardCanvas(
                     ToolButton(
                         icon = Icons.Default.AutoFixHigh,
                         isSelected = isEraserMode,
-                        label = "O'chirgich",
+                        label = "Ōçirgiç",
                         onClick = {
                             isEraserMode = true
                         }
@@ -393,7 +393,7 @@ fun WhiteboardCanvas(
                     ) {
                         Icon(
                             imageVector = Icons.Default.Delete,
-                            contentDescription = "Tozalash",
+                            contentDescription = "Tozalaş",
                             tint = Color(0xFFF87171)
                         )
                     }
@@ -411,7 +411,7 @@ fun WhiteboardCanvas(
                     ) {
                         Icon(
                             imageVector = Icons.Default.BorderAll,
-                            contentDescription = "To'r / Fon",
+                            contentDescription = "Tōr / Fon",
                             tint = NeonGold
                         )
                     }

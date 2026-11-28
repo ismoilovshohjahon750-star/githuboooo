@@ -181,7 +181,7 @@ class FloatingSessionService : Service() {
             removeFloatingView()
             updateNotification(
                 "SmartBoard 86 - Qulflangan",
-                "Kutish rejimi • Jonli fon va soat faol (${cfg.roomName})"
+                "Kutiş rejimi • Jonli fon va soat faol (${cfg.roomName})"
             )
         }
     }
@@ -237,14 +237,14 @@ class FloatingSessionService : Service() {
                 val isLocked = LessonSessionManager.isLocked.value
                 val cfg = prefs.loadConfig()
                 if (isLocked) {
-                    "Doska qulflangan (Kutish rejimi)\nXona: ${cfg.roomName} (${cfg.boardId})"
+                    "Doska qulflangan (Kutiş rejimi)\nXona: ${cfg.roomName} (${cfg.boardId})"
                 } else {
                     val secs = LessonSessionManager.activeSeconds.value
                     val mm = secs / 60
                     val ss = secs % 60
                     val timeStr = String.format("%02d:%02d", mm, ss)
                     val teacher = LessonSessionManager.teacherName.value
-                    "Doska ochiq!\nXona: ${cfg.roomName}\nO'qituvchi: $teacher\nQolgan vaqt: $timeStr"
+                    "Doska oçiq!\nXona: ${cfg.roomName}\nŌqituvçi: $teacher\nQolgan vaqt: $timeStr"
                 }
             }
         )
@@ -318,7 +318,7 @@ class FloatingSessionService : Service() {
                 "SmartBoard 86 Doimiy Xizmat",
                 NotificationManager.IMPORTANCE_LOW
             ).apply {
-                description = "Doska masofaviy boshqaruvi va fon xizmati"
+                description = "Doska masofaviy boşqaruvi va fon xizmati"
             }
             val manager = getSystemService(NotificationManager::class.java)
             manager?.createNotificationChannel(channel)
@@ -338,7 +338,7 @@ class FloatingSessionService : Service() {
 
         val isLocked = LessonSessionManager.isLocked.value
         val title = if (isLocked) "SmartBoard 86 - Qulflangan" else "SmartBoard 86 - Dars faol"
-        val desc = if (isLocked) "Kutish rejimi • Jonli fon va soat faol" else "45 daqiqalik dars sessiyasi davom etmoqda"
+        val desc = if (isLocked) "Kutiş rejimi • Jonli fon va soat faol" else "45 daqiqalik dars sessiyasi davom etmoqda"
 
         val notification: Notification = NotificationCompat.Builder(this, channelId)
             .setContentTitle(title)
@@ -441,7 +441,7 @@ class FloatingSessionService : Service() {
         }
 
         tvTeacher = TextView(this).apply {
-            text = " • O'qituvchi"
+            text = " • Ōqituvçi"
             textSize = 11f
             setTypeface(typeface, Typeface.NORMAL)
             setTextColor(Color.parseColor("#CBD5E1"))
@@ -569,7 +569,7 @@ class FloatingSessionService : Service() {
                         removeFloatingView()
                         updateNotification(
                             "SmartBoard 86 - Qulflangan",
-                            "Kutish rejimi • Jonli fon va soat faol"
+                            "Kutiş rejimi • Jonli fon va soat faol"
                         )
                         // Bot orqali yoki taymer tugaganda darhol ilovani oldinga chiqarib wallpaper ochiladi
                         openMainActivity(false)

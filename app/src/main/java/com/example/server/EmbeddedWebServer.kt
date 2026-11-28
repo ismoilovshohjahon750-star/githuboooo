@@ -251,7 +251,7 @@ class EmbeddedWebServer(
                 sendJson(
                     socket.getOutputStream(),
                     500,
-                    JSONObject().put("error", "Ichki server xatoligi")
+                    JSONObject().put("error", "Içki server xatoligi")
                 )
             } catch (_: Exception) {}
         } finally {
@@ -313,7 +313,7 @@ class EmbeddedWebServer(
                 try {
                     JSONObject(raw)
                 } catch (_: Exception) {
-                    sendJson(out, 400, JSONObject().put("error", "Noto'g'ri JSON formati"))
+                    sendJson(out, 400, JSONObject().put("error", "Notōḡri JSON formati"))
                     return
                 }
             }
@@ -390,7 +390,7 @@ class EmbeddedWebServer(
             }
 
             if (loginResult == null) {
-                sendJson(out, 401, JSONObject().put("error", "Login yoki parol noto'g'ri"))
+                sendJson(out, 401, JSONObject().put("error", "Login yoki parol notōḡri"))
             } else {
                 sendJson(out, 200, loginResult)
             }
@@ -424,7 +424,7 @@ class EmbeddedWebServer(
                 }
             }
             if (!updated) {
-                sendJson(out, 400, JSONObject().put("error", "Joriy parol noto'g'ri"))
+                sendJson(out, 400, JSONObject().put("error", "Joriy parol notōḡri"))
             } else {
                 sendJson(out, 200, JSONObject().put("status", "ok"))
             }
@@ -540,7 +540,7 @@ class EmbeddedWebServer(
                     }
                     enqueueCommandForTarget(target, cmd)
                     synchronized(dbLock) {
-                        logAccessLocked(authUser.id, authUser.name, authUser.role, "Dars boshlandi: $roomTitle ($mins daqiqa)")
+                        logAccessLocked(authUser.id, authUser.name, authUser.role, "Dars boşlandi: $roomTitle ($mins daqiqa)")
                     }
                     sendJson(out, 200, JSONObject().put("status", "ok").put("durationMinutes", mins))
                 }
@@ -563,11 +563,11 @@ class EmbeddedWebServer(
                     }
                     enqueueCommandForTarget(target, cmd)
                     synchronized(dbLock) {
-                        logAccessLocked(authUser.id, authUser.name, authUser.role, "+10 daqiqa qo'shildi: $roomTitle")
+                        logAccessLocked(authUser.id, authUser.name, authUser.role, "+10 daqiqa qōşildi: $roomTitle")
                     }
                     sendJson(out, 200, JSONObject().put("status", "ok"))
                 }
-                else -> sendJson(out, 400, JSONObject().put("error", "Noto'g'ri amal"))
+                else -> sendJson(out, 400, JSONObject().put("error", "Notōḡri amal"))
             }
             return
         }
@@ -581,7 +581,7 @@ class EmbeddedWebServer(
                 val roomId = bodyJson.optString("id", "").trim().uppercase(Locale.US)
                 val roomName = bodyJson.optString("name", "").trim()
                 if (roomId.length < 4 || roomName.length < 2) {
-                    sendJson(out, 400, JSONObject().put("error", "Qurilma ID (kamida 4 belgi) va xona nomi (kamida 2 belgi) kiritilishi kerak"))
+                    sendJson(out, 400, JSONObject().put("error", "Qurilma ID (kamida 4 belgi) va xona nomi (kamida 2 belgi) kiritilişi kerak"))
                     return
                 }
                 synchronized(dbLock) {
@@ -623,7 +623,7 @@ class EmbeddedWebServer(
                     boardQueues.clear()
                     newlyDetectedHistory.clear()
                     saveDatabaseLocked()
-                    logAccessLocked(authUser.id, authUser.name, authUser.role, "Barcha doskalar tizimdan butunlay o'chirildi ($c ta)")
+                    logAccessLocked(authUser.id, authUser.name, authUser.role, "Barça doskalar tizimdan butunlay ōçirildi ($c ta)")
                     c
                 }
                 sendJson(out, 200, JSONObject().put("status", "ok").put("deletedCount", count))
@@ -644,7 +644,7 @@ class EmbeddedWebServer(
             if (method == "PUT") {
                 val roomName = bodyJson.optString("name", "").trim()
                 if (roomName.length < 2) {
-                    sendJson(out, 400, JSONObject().put("error", "Xona nomi kamida 2 belgidan iborat bo'lishi kerak"))
+                    sendJson(out, 400, JSONObject().put("error", "Xona nomi kamida 2 belgidan iborat bōlişi kerak"))
                     return
                 }
                 val found = synchronized(dbLock) {
@@ -693,7 +693,7 @@ class EmbeddedWebServer(
                         boardQueues.remove(targetId)
                         newlyDetectedHistory.remove(targetId)
                         saveDatabaseLocked()
-                        logAccessLocked(authUser.id, authUser.name, authUser.role, "Xona o'chirildi: $removed")
+                        logAccessLocked(authUser.id, authUser.name, authUser.role, "Xona ōçirildi: $removed")
                     }
                     removed
                 }
@@ -716,13 +716,13 @@ class EmbeddedWebServer(
             val password = bodyJson.optString("password", "").trim()
 
             if (name.isBlank() || username.isBlank() || password.length < 4) {
-                sendJson(out, 400, JSONObject().put("error", "F.I.SH, login va kamida 4 belgili parol kiritilishi kerak"))
+                sendJson(out, 400, JSONObject().put("error", "F.I.Ş, login va kamida 4 belgili parol kiritilişi kerak"))
                 return
             }
 
             val errMsg = synchronized(dbLock) {
                 if (isUsernameTakenLocked(username)) {
-                    "Ushbu login allaqachon band"
+                    "Uşbu login allaqaçon band"
                 } else {
                     val arr = db.optJSONArray("teachers") ?: JSONArray().also { db.put("teachers", it) }
                     arr.put(JSONObject().apply {
@@ -733,7 +733,7 @@ class EmbeddedWebServer(
                         put("addedAt", getFormattedTime())
                     })
                     saveDatabaseLocked()
-                    logAccessLocked(authUser.id, authUser.name, authUser.role, "O'qituvchi qo'shildi: $name (@$username)")
+                    logAccessLocked(authUser.id, authUser.name, authUser.role, "Ōqituvçi qōşildi: $name (@$username)")
                     null
                 }
             }
@@ -750,7 +750,7 @@ class EmbeddedWebServer(
             if (!requireAdminUser(authUser, out)) return
             val targetId = decodeSegment(pathname.removePrefix("/api/teachers/")).toLongOrNull()
             if (targetId == null) {
-                sendJson(out, 404, JSONObject().put("error", "O'qituvchi topilmadi"))
+                sendJson(out, 404, JSONObject().put("error", "Ōqituvçi topilmadi"))
                 return
             }
 
@@ -766,16 +766,16 @@ class EmbeddedWebServer(
                         }
                     }
                     if (teacher == null) {
-                        404 to "O'qituvchi topilmadi"
+                        404 to "Ōqituvçi topilmadi"
                     } else {
                         val name = bodyJson.optString("name", "").trim().ifBlank { teacher.optString("name", "") }
                         val rawUser = bodyJson.optString("username", "").trim()
                         val username = if (rawUser.isNotBlank()) normalizeUsername(rawUser, teacher.optString("username", "")) else teacher.optString("username", "")
                         val password = bodyJson.optString("password", "").trim()
                         when {
-                            name.isBlank() || username.isBlank() -> 400 to "F.I.SH va login bo'sh bo'lmasligi kerak"
-                            isUsernameTakenLocked(username, "TEACHER", targetId) -> 400 to "Ushbu login allaqachon band"
-                            password.isNotEmpty() && password.length < 4 -> 400 to "Yangi parol kamida 4 belgidan iborat bo'lishi kerak"
+                            name.isBlank() || username.isBlank() -> 400 to "F.I.Ş va login bōş bōlmasligi kerak"
+                            isUsernameTakenLocked(username, "TEACHER", targetId) -> 400 to "Uşbu login allaqaçon band"
+                            password.isNotEmpty() && password.length < 4 -> 400 to "Yangi parol kamida 4 belgidan iborat bōlişi kerak"
                             else -> {
                                 teacher.put("name", name)
                                 teacher.put("username", username)
@@ -783,7 +783,7 @@ class EmbeddedWebServer(
                                     teacher.put("passwordHash", hashPassword(password))
                                 }
                                 saveDatabaseLocked()
-                                logAccessLocked(authUser.id, authUser.name, authUser.role, "O'qituvchi yangilandi: $name")
+                                logAccessLocked(authUser.id, authUser.name, authUser.role, "Ōqituvçi yangilandi: $name")
                                 200 to "ok"
                             }
                         }
@@ -813,12 +813,12 @@ class EmbeddedWebServer(
                     if (removed != null) {
                         db.put("teachers", next)
                         saveDatabaseLocked()
-                        logAccessLocked(authUser.id, authUser.name, authUser.role, "O'qituvchi o'chirildi: $removed")
+                        logAccessLocked(authUser.id, authUser.name, authUser.role, "Ōqituvçi ōçirildi: $removed")
                     }
                     removed
                 }
                 if (removedName == null) {
-                    sendJson(out, 404, JSONObject().put("error", "O'qituvchi topilmadi"))
+                    sendJson(out, 404, JSONObject().put("error", "Ōqituvçi topilmadi"))
                 } else {
                     sendJson(out, 200, JSONObject().put("status", "ok"))
                 }
@@ -836,13 +836,13 @@ class EmbeddedWebServer(
             val password = bodyJson.optString("password", "").trim()
 
             if (name.isBlank() || username.isBlank() || password.length < 4) {
-                sendJson(out, 400, JSONObject().put("error", "F.I.SH, login va kamida 4 belgili parol kiritilishi kerak"))
+                sendJson(out, 400, JSONObject().put("error", "F.I.Ş, login va kamida 4 belgili parol kiritilişi kerak"))
                 return
             }
 
             val errMsg = synchronized(dbLock) {
                 if (isUsernameTakenLocked(username)) {
-                    "Ushbu login allaqachon band"
+                    "Uşbu login allaqaçon band"
                 } else {
                     val arr = db.optJSONArray("itAdmins") ?: JSONArray().also { db.put("itAdmins", it) }
                     arr.put(JSONObject().apply {
@@ -853,7 +853,7 @@ class EmbeddedWebServer(
                         put("addedAt", getFormattedTime())
                     })
                     saveDatabaseLocked()
-                    logAccessLocked(authUser.id, authUser.name, authUser.role, "IT Admin qo'shildi: $name (@$username)")
+                    logAccessLocked(authUser.id, authUser.name, authUser.role, "IT Admin qōşildi: $name (@$username)")
                     null
                 }
             }
@@ -893,9 +893,9 @@ class EmbeddedWebServer(
                         val username = if (rawUser.isNotBlank()) normalizeUsername(rawUser, admin.optString("username", "")) else admin.optString("username", "")
                         val password = bodyJson.optString("password", "").trim()
                         when {
-                            name.isBlank() || username.isBlank() -> 400 to "F.I.SH va login bo'sh bo'lmasligi kerak"
-                            isUsernameTakenLocked(username, "IT_ADMIN", targetId) -> 400 to "Ushbu login allaqachon band"
-                            password.isNotEmpty() && password.length < 4 -> 400 to "Yangi parol kamida 4 belgidan iborat bo'lishi kerak"
+                            name.isBlank() || username.isBlank() -> 400 to "F.I.Ş va login bōş bōlmasligi kerak"
+                            isUsernameTakenLocked(username, "IT_ADMIN", targetId) -> 400 to "Uşbu login allaqaçon band"
+                            password.isNotEmpty() && password.length < 4 -> 400 to "Yangi parol kamida 4 belgidan iborat bōlişi kerak"
                             else -> {
                                 admin.put("name", name)
                                 admin.put("username", username)
@@ -933,7 +933,7 @@ class EmbeddedWebServer(
                     if (removed != null) {
                         db.put("itAdmins", next)
                         saveDatabaseLocked()
-                        logAccessLocked(authUser.id, authUser.name, authUser.role, "IT Admin o'chirildi: $removed")
+                        logAccessLocked(authUser.id, authUser.name, authUser.role, "IT Admin ōçirildi: $removed")
                     }
                     removed
                 }
@@ -1021,7 +1021,7 @@ class EmbeddedWebServer(
                 boardId = clientBoardId.ifBlank { "N/A" },
                 hardwareId = clientHwId.ifBlank { "N/A" },
                 roomId = if (!regId.isNullOrBlank()) regId else boardKey,
-                roomName = if (!regName.isNullOrBlank()) regName else roomName.ifBlank { "Noma'lum xona" },
+                roomName = if (!regName.isNullOrBlank()) regName else roomName.ifBlank { "Noma’lum xona" },
                 isLocked = bodyJson.optBoolean("isLocked", false),
                 secondsRemaining = bodyJson.optInt("secondsRemaining", 0),
                 teacherName = bodyJson.optString("teacherName", ""),
@@ -1075,11 +1075,11 @@ class EmbeddedWebServer(
         if (method == "POST" && pathname == "/api/board/unlock") {
             val target = bodyJson.optString("targetRoomId", "").trim().uppercase(Locale.US)
             if (target.isBlank() || target == "ALL") {
-                sendJson(out, 400, JSONObject().put("error", "Aniq targetRoomId ko'rsatilishi shart"))
+                sendJson(out, 400, JSONObject().put("error", "Aniq targetRoomId kōrsatilişi şart"))
                 return
             }
             val duration = bodyJson.optInt("durationMinutes", 45).coerceIn(5, 180)
-            val teacher = bodyJson.optString("teacherName", "").ifBlank { "Mas'ul O'qituvchi" }
+            val teacher = bodyJson.optString("teacherName", "").ifBlank { "Mas’ul Ōqituvçi" }
             enqueueCommandForTarget(target, JSONObject().apply {
                 put("type", "UNLOCK")
                 put("teacherName", teacher)
@@ -1087,7 +1087,7 @@ class EmbeddedWebServer(
                 put("targetRoomId", target)
             })
             synchronized(dbLock) {
-                logAccessLocked(0L, teacher, "API", "Doska ochildi: $target ($duration daqiqa)")
+                logAccessLocked(0L, teacher, "API", "Doska oçildi: $target ($duration daqiqa)")
             }
             sendJson(out, 200, JSONObject().put("status", "enqueued").put("targetRoomId", target).put("durationMinutes", duration))
             return
@@ -1096,7 +1096,7 @@ class EmbeddedWebServer(
         if (method == "POST" && pathname == "/api/board/lock") {
             val target = bodyJson.optString("targetRoomId", "").trim().uppercase(Locale.US)
             if (target.isBlank() || target == "ALL") {
-                sendJson(out, 400, JSONObject().put("error", "Aniq targetRoomId ko'rsatilishi shart"))
+                sendJson(out, 400, JSONObject().put("error", "Aniq targetRoomId kōrsatilişi şart"))
                 return
             }
             enqueueCommandForTarget(target, JSONObject().apply {
@@ -1211,7 +1211,7 @@ class EmbeddedWebServer(
             put("superAdmin", JSONObject().apply {
                 put("id", 1L)
                 put("username", "admin")
-                put("name", "Bosh Admin")
+                put("name", "Boş Admin")
                 put("passwordHash", hashPassword("admin1234"))
             })
             put("itAdmins", defaultItAdmins)
@@ -1269,8 +1269,8 @@ class EmbeddedWebServer(
         val entry = JSONObject().apply {
             put("timestamp", getFormattedTime())
             put("userId", userId)
-            put("userName", userName.ifBlank { "Noma'lum" })
-            put("role", role.ifBlank { "Foydalanuvchi" })
+            put("userName", userName.ifBlank { "Noma’lum" })
+            put("role", role.ifBlank { "Foydalanuvçi" })
             put("action", action)
         }
         val next = JSONArray()
@@ -1390,7 +1390,7 @@ class EmbeddedWebServer(
 
     private fun requireAdminUser(user: AuthUser, out: OutputStream): Boolean {
         if (user.role != "SUPER_ADMIN" && user.role != "IT_ADMIN") {
-            sendJson(out, 403, JSONObject().put("error", "Bu amal faqat Super Admin va IT Adminlar uchun"))
+            sendJson(out, 403, JSONObject().put("error", "Bu amal faqat Super Admin va IT Adminlar uçun"))
             return false
         }
         return true
@@ -1398,7 +1398,7 @@ class EmbeddedWebServer(
 
     private fun requireSuperAdminUser(user: AuthUser, out: OutputStream): Boolean {
         if (user.role != "SUPER_ADMIN") {
-            sendJson(out, 403, JSONObject().put("error", "Bu amal faqat Bosh Admin (Super Admin) uchun"))
+            sendJson(out, 403, JSONObject().put("error", "Bu amal faqat Boş Admin (Super Admin) uçun"))
             return false
         }
         return true

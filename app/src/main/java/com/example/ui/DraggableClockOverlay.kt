@@ -65,10 +65,9 @@ fun DraggableClockOverlay(
     }
 
     val timeFormat = remember { SimpleDateFormat("HH:mm:ss", Locale.getDefault()) }
-    val dateFormat = remember { SimpleDateFormat("EEEE, d MMMM", Locale("uz", "UZ")) }
 
     val formattedTime = timeFormat.format(currentTime)
-    val formattedDate = dateFormat.format(currentTime)
+    val formattedDate = formatReformedUzbekDate(currentTime, withComma = true)
 
     Box(
         modifier = modifier
@@ -142,7 +141,7 @@ fun DraggableClockOverlay(
                 )
 
                 Text(
-                    text = formattedDate.uppercase(Locale.getDefault()),
+                    text = formattedDate.uppercase(Locale.US),
                     fontSize = 12.sp,
                     fontWeight = FontWeight.SemiBold,
                     color = NeonGold,

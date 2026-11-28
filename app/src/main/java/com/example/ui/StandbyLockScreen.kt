@@ -1,10 +1,7 @@
 package com.example.ui
 
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -58,12 +55,11 @@ import java.util.Date
 import java.util.Locale
 
 /**
- * Tanaffus / Standby rejimi:
- * 
- * 1. Qopqora fonda markazda soat/minut/sekund (HH:mm:ss) ko'rinishida soat va sana turadi.
- * 2. Chap yuqori burchakda bosib turish orqali yashirin Admin PIN panelini ochish mumkin.
- * 3. Yangi o'rnatilgan doskada: Bot orqali yoki to'g'ridan-to'g'ri xona biriktirish paneli ko'rinadi.
- * 4. Doskadagi dars sessiyasi esa faqat Telegram bot orqali ochiladi.
+ * Qulflangan (Block) rejimi:
+ *
+ * 1. Qopqora soat o'rniga tog' manzarasi va tog' cho'qqisi orqasida chuqurlik effektli soat ko'rinadi.
+ * 2. Dock, ilovalar va menyular ko'rsatilmaydi — hech nimaga kirish va chiqib ketish mumkin emas.
+ * 3. Doska blokdan ochilgach (isLocked = false) odatiy launcher va ilovalar paneli ishlaydi.
  */
 @Composable
 fun StandbyLockScreen(
@@ -77,7 +73,10 @@ fun StandbyLockScreen(
     var roomNameInput by remember { mutableStateOf("") }
     var sentNotice by remember { mutableStateOf(false) }
 
-    // Reallikdagi soat (HH:mm:ss formatida)
+    // Qulflangan rejimda Back tugmasi bilan chiqishni to'liq bloklash
+    BackHandler(enabled = true) {}
+
+    // Reallikdagi soat va sana (Launcher foni bilan bir xil formatda)
     var currentTime by remember { mutableStateOf(Date()) }
     LaunchedEffect(Unit) {
         while (true) {
@@ -86,19 +85,27 @@ fun StandbyLockScreen(
         }
     }
 
-    val timeFormat = remember { SimpleDateFormat("HH:mm:ss", Locale.getDefault()) }
-    val dateFormat = remember { SimpleDateFormat("EEEE, d MMMM yyyy", Locale("uz", "UZ")) }
+    val timeFormat = remember { SimpleDateFormat("H:mm", Locale.getDefault()) }
 
     val formattedTime = timeFormat.format(currentTime)
-    val formattedDate = dateFormat.format(currentTime)
+    val formattedDate = formatReformedUzbekDate(currentTime, withComma = false)
 
     Box(
         modifier = modifier
             .fillMaxSize()
-            .background(Color.Black)
+            .pointerInput(Unit) {
+                detectTapGestures { /* Bloklangan rejimda bosishlar hech narsani ochmaydi */ }
+            }
             .testTag("standby_clean_lock_surface")
     ) {
-        // Yashirin Admin kirish (Faqat tizim sozlamalari uchun: chap yuqori burchakda 3 soniya bosib turish)
+        // Tog' foni + tog' cho'qqisi orqasidagi chuqurlik effektli soat (ilovalarsiz, faqat blok holatida)
+        ScenicLauncherBackground(
+            timeText = formattedTime,
+            dateText = formattedDate,
+            modifier = Modifier.fillMaxSize()
+        )
+
+        // Yashirin Admin kirish (Faqat tizim sozlamalari uchun: chap yuqori burchakda bosib turish)
         Box(
             modifier = Modifier
                 .align(Alignment.TopStart)
@@ -112,51 +119,6 @@ fun StandbyLockScreen(
                 }
                 .testTag("secret_admin_hotspot_top_left")
         )
-
-        // Markaziy qopqora fondagi raqamli soat (HH:mm:ss)
-        Column(
-            modifier = Modifier
-                .align(Alignment.Center)
-                .padding(24.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.Center
-        ) {
-            Text(
-                text = formattedTime,
-                fontSize = 110.sp,
-                fontWeight = FontWeight.Bold,
-                fontFamily = FontFamily.Monospace,
-                color = Color.White,
-                letterSpacing = 4.sp,
-                modifier = Modifier.testTag("lock_screen_clock_text")
-            )
-
-            Spacer(modifier = Modifier.height(12.dp))
-
-            Text(
-                text = formattedDate.replaceFirstChar { if (it.isLowerCase()) it.titlecase(Locale("uz", "UZ")) else it.toString() },
-                fontSize = 22.sp,
-                fontWeight = FontWeight.Medium,
-                color = Color(0xFF94A3B8)
-            )
-
-            if (state.isBoardRegistered && state.config.roomName.isNotBlank()) {
-                Spacer(modifier = Modifier.height(24.dp))
-                Surface(
-                    color = Color(0xFF1E293B),
-                    shape = RoundedCornerShape(20.dp),
-                    border = BorderStroke(1.dp, Color(0xFF334155))
-                ) {
-                    Text(
-                        text = state.config.roomName,
-                        fontSize = 16.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        color = Color(0xFF38BDF8),
-                        modifier = Modifier.padding(horizontal = 22.dp, vertical = 8.dp)
-                    )
-                }
-            }
-        }
 
         // Yangi doska aniqlanganda va hali xona biriktirilmaganda: Tartibli axborot kartasi
         if (!state.isBoardRegistered) {
@@ -186,7 +148,7 @@ fun StandbyLockScreen(
                         ) {
                             Icon(
                                 imageVector = Icons.Default.Info,
-                                contentDescription = "Tizim ma'lumoti",
+                                contentDescription = "Tizim ma’lumoti",
                                 tint = Color(0xFF38BDF8),
                                 modifier = Modifier.size(24.dp)
                             )
@@ -207,7 +169,7 @@ fun StandbyLockScreen(
                         }
 
                         Text(
-                            text = "Telegram bot orqali IT Admin yoki Super Adminga xona ma'lumotlarini kiritish so'rovi yuborildi. Telegram orqali xona nomini yuborishingiz bilan doska avtomatik tizimga ulanadi.",
+                            text = "Telegram bot orqali IT Admin yoki Super Adminga xona ma’lumotlarini kiritiş sōrovi yuborildi. Telegram orqali xona nomini yuborişingiz bilan doska avtomatik tizimga ulanadi.",
                             fontSize = 13.sp,
                             color = Color(0xFFCBD5E1),
                             lineHeight = 18.sp
@@ -225,7 +187,7 @@ fun StandbyLockScreen(
                                     modifier = Modifier.size(16.dp)
                                 )
                                 Text(
-                                    text = "Telegram botga qayta so'rov yuborildi",
+                                    text = "Telegram botga qayta sōrov yuborildi",
                                     fontSize = 12.sp,
                                     color = Color(0xFF4ADE80)
                                 )
@@ -256,7 +218,7 @@ fun StandbyLockScreen(
                                 )
                                 Spacer(modifier = Modifier.width(8.dp))
                                 Text(
-                                    text = "Botga so'rov yuborish",
+                                    text = "Botga sōrov yuboriş",
                                     fontSize = 13.sp,
                                     color = Color(0xFF38BDF8)
                                 )
@@ -282,7 +244,7 @@ fun StandbyLockScreen(
                                 )
                                 Spacer(modifier = Modifier.width(8.dp))
                                 Text(
-                                    text = "Shu yerda kiritish",
+                                    text = "Şu yerda kiritiş",
                                     fontSize = 13.sp,
                                     color = Color.White
                                 )
@@ -307,14 +269,14 @@ fun StandbyLockScreen(
                         verticalArrangement = Arrangement.spacedBy(16.dp)
                     ) {
                         Text(
-                            text = "Doskani xonaga biriktirish",
+                            text = "Doskani xonaga biriktiriş",
                             fontSize = 18.sp,
                             fontWeight = FontWeight.Bold,
                             color = Color.White
                         )
 
                         Text(
-                            text = "Apparat MAC: ${state.macAddress}\nUshbu doska o'rnatilgan xona nomini kiriting:",
+                            text = "Apparat MAC: ${state.macAddress}\nUşbu doska ōrnatilgan xona nomini kiriting:",
                             fontSize = 13.sp,
                             color = Color(0xFF94A3B8)
                         )
@@ -343,7 +305,7 @@ fun StandbyLockScreen(
                                 onClick = { showDirectSetupDialog = false },
                                 modifier = Modifier.height(44.dp)
                             ) {
-                                Text("Bekor qilish", color = Color(0xFF94A3B8))
+                                Text("Bekor qiliş", color = Color(0xFF94A3B8))
                             }
                             Spacer(modifier = Modifier.width(8.dp))
                             Button(
@@ -359,7 +321,7 @@ fun StandbyLockScreen(
                                     .height(44.dp)
                                     .testTag("btn_save_direct_room")
                             ) {
-                                Text("Saqlash va Ulanish", color = Color.White)
+                                Text("Saqlaş va Ulaniş", color = Color.White)
                             }
                         }
                     }

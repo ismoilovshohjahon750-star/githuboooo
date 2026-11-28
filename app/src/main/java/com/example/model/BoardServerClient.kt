@@ -198,7 +198,7 @@ class BoardServerClient(
         val cmdId = cmd.optString("id", "")
         val type = cmd.optString("type", "").uppercase()
         val targetRoomId = cmd.optString("targetRoomId", "")
-        val teacherName = cmd.optString("teacherName", "O'qituvchi")
+        val teacherName = cmd.optString("teacherName", "Ōqituvçi")
         val durationMinutes = cmd.optInt("durationMinutes", 45)
         val minutes = cmd.optInt("minutes", 10)
 
