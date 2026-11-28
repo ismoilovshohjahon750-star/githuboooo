@@ -17,14 +17,17 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AdminPanelSettings
+import androidx.compose.material.icons.filled.Api
 import androidx.compose.material.icons.filled.Backspace
 import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.ErrorOutline
 import androidx.compose.material.icons.filled.History
@@ -33,8 +36,11 @@ import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.LockOpen
 import androidx.compose.material.icons.filled.People
 import androidx.compose.material.icons.filled.PersonAdd
+import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.SmartDisplay
+import androidx.compose.material.icons.filled.Visibility
+import androidx.compose.material.icons.filled.VisibilityOff
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -44,6 +50,8 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -55,14 +63,17 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import com.example.model.AccessControlManager
 import com.example.model.AccessLogEntry
 import com.example.model.AuthorizedUser
@@ -238,6 +249,9 @@ fun AdminSettingsDialog(
     rooms: List<RoomEntry> = emptyList(),
     androidId: String = "",
     macAddress: String = "",
+    apiServerStatusText: String = "Ōçirilgan",
+    localApiUrls: List<String> = emptyList(),
+    onRegenerateApiKey: () -> String = { currentConfig.apiKey },
     onAddRoom: (id: String, name: String) -> Unit = { _, _ -> },
     onRemoveRoom: (id: String) -> Unit = {},
     onClearRooms: () -> Unit = {},
@@ -251,7 +265,7 @@ fun AdminSettingsDialog(
     onTestServer: (suspend (String) -> Pair<Boolean, String>)? = null,
     onDismiss: () -> Unit
 ) {
-    var selectedTab by remember { mutableIntStateOf(0) } // 0: Settings, 1: Rooms, 2: Teachers, 3: IT Admins, 4: Access Logs
+    var selectedTab by remember { mutableIntStateOf(0) } // 0: Settings, 1: Rooms, 2: Teachers, 3: IT Admins, 4: Access Logs, 5: API
 
     var connectionMode by remember { mutableStateOf(currentConfig.connectionMode) }
     var serverUrl by remember { mutableStateOf(currentConfig.serverUrl) }
@@ -264,6 +278,12 @@ fun AdminSettingsDialog(
     var roomName by remember { mutableStateOf(currentConfig.roomName) }
     var adminPin by remember { mutableStateOf(currentConfig.adminPin) }
     var wallpaperUrl by remember { mutableStateOf(currentConfig.wallpaperUrl) }
+
+    var apiEnabled by remember { mutableStateOf(currentConfig.apiEnabled) }
+    var apiPortText by remember { mutableStateOf(currentConfig.apiPort.toString()) }
+    var currentApiKey by remember { mutableStateOf(currentConfig.apiKey) }
+    var showApiKey by remember { mutableStateOf(false) }
+    var apiActionFeedback by remember { mutableStateOf<String?>(null) }
 
     // Add room inputs
     var newRoomIdText by remember { mutableStateOf("") }
@@ -284,16 +304,21 @@ fun AdminSettingsDialog(
     var isTesting by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
+    val clipboardManager = LocalClipboardManager.current
     val activity = context as? Activity
 
-    Dialog(onDismissRequest = onDismiss) {
+    Dialog(
+        onDismissRequest = onDismiss,
+        properties = DialogProperties(usePlatformDefaultWidth = false)
+    ) {
         Surface(
             color = SurfaceDark,
             shape = RoundedCornerShape(20.dp),
             border = androidx.compose.foundation.BorderStroke(1.5.dp, NeonCyan.copy(alpha = 0.5f)),
             modifier = Modifier
-                .width(640.dp)
-                .height(600.dp)
+                .widthIn(max = 760.dp)
+                .fillMaxWidth(0.95f)
+                .height(620.dp)
                 .padding(vertical = 12.dp)
         ) {
             Column(
@@ -349,8 +374,9 @@ fun AdminSettingsDialog(
                         "Sozlamalar",
                         "Xonalar (${rooms.size})",
                         "Ōqituvçilar (${teachers.size})",
-                        "IT Adminlar (${itAdmins.size})",
-                        "Jurnal (${accessLogs.size})"
+                        "IT Admin (${itAdmins.size})",
+                        "Jurnal (${accessLogs.size})",
+                        "API"
                     )
 
                     tabs.forEachIndexed { index, title ->
@@ -1639,6 +1665,332 @@ fun AdminSettingsDialog(
                                 }
                             }
                         }
+
+                        5 -> {
+                            // TAB 5: REST API MANAGEMENT & DOCUMENTATION
+                            val parsedPort = (apiPortText.toIntOrNull() ?: currentConfig.apiPort).coerceIn(1024, 65535)
+                            val primaryLanUrl = localApiUrls.firstOrNull() ?: "http://127.0.0.1:$parsedPort"
+                            val maskedKey = if (currentApiKey.length > 14) {
+                                currentApiKey.take(12) + "••••••••••••" + currentApiKey.takeLast(4)
+                            } else {
+                                "••••••••••••••••"
+                            }
+                            val displayedKey = if (showApiKey) currentApiKey else maskedKey
+
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .verticalScroll(rememberScrollState()),
+                                verticalArrangement = Arrangement.spacedBy(12.dp)
+                            ) {
+                                // API Status & Server Control Card
+                                Surface(
+                                    color = Color(0xFF131D33),
+                                    shape = RoundedCornerShape(12.dp),
+                                    border = androidx.compose.foundation.BorderStroke(1.dp, NeonCyan.copy(alpha = 0.45f)),
+                                    modifier = Modifier.fillMaxWidth()
+                                ) {
+                                    Column(modifier = Modifier.padding(14.dp)) {
+                                        Row(
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.SpaceBetween,
+                                            modifier = Modifier.fillMaxWidth()
+                                        ) {
+                                            Row(
+                                                verticalAlignment = Alignment.CenterVertically,
+                                                modifier = Modifier.weight(1f)
+                                            ) {
+                                                Icon(
+                                                    imageVector = Icons.Default.Api,
+                                                    contentDescription = null,
+                                                    tint = NeonCyan,
+                                                    modifier = Modifier.size(20.dp)
+                                                )
+                                                Spacer(modifier = Modifier.width(8.dp))
+                                                Column {
+                                                    Text(
+                                                        text = "Taşqi REST API Tizimi",
+                                                        fontWeight = FontWeight.Bold,
+                                                        fontSize = 14.sp,
+                                                        color = TextPrimary
+                                                    )
+                                                    Text(
+                                                        text = "Holat: $apiServerStatusText",
+                                                        fontSize = 11.sp,
+                                                        color = if (apiServerStatusText.startsWith("Faol")) Color(0xFF10B981) else NeonGold
+                                                    )
+                                                }
+                                            }
+
+                                            Switch(
+                                                checked = apiEnabled,
+                                                onCheckedChange = { apiEnabled = it },
+                                                colors = SwitchDefaults.colors(
+                                                    checkedThumbColor = DarkNavyBg,
+                                                    checkedTrackColor = NeonCyan,
+                                                    uncheckedThumbColor = TextSecondary,
+                                                    uncheckedTrackColor = Color(0xFF1E293B)
+                                                ),
+                                                modifier = Modifier.testTag("switch_api_enabled")
+                                            )
+                                        }
+
+                                        Spacer(modifier = Modifier.height(10.dp))
+
+                                        Row(
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                            modifier = Modifier.fillMaxWidth()
+                                        ) {
+                                            OutlinedTextField(
+                                                value = apiPortText,
+                                                onValueChange = { ch -> apiPortText = ch.filter { it.isDigit() }.take(5) },
+                                                singleLine = true,
+                                                label = { Text("HTTP API Port (1024-65535)", fontSize = 11.sp) },
+                                                colors = OutlinedTextFieldDefaults.colors(
+                                                    focusedBorderColor = NeonCyan,
+                                                    unfocusedBorderColor = SurfaceLightDark,
+                                                    focusedTextColor = TextPrimary,
+                                                    unfocusedTextColor = TextPrimary,
+                                                    focusedContainerColor = DarkNavyBg,
+                                                    unfocusedContainerColor = DarkNavyBg
+                                                ),
+                                                modifier = Modifier
+                                                    .weight(1f)
+                                                    .testTag("input_api_port")
+                                            )
+
+                                            Column(modifier = Modifier.weight(1.6f)) {
+                                                Text("Mahalliy tarmoq manzili (LAN):", fontSize = 11.sp, color = TextSecondary)
+                                                Spacer(modifier = Modifier.height(4.dp))
+                                                Row(
+                                                    verticalAlignment = Alignment.CenterVertically,
+                                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                                    modifier = Modifier
+                                                        .fillMaxWidth()
+                                                        .background(DarkNavyBg, RoundedCornerShape(8.dp))
+                                                        .border(1.dp, SurfaceLightDark, RoundedCornerShape(8.dp))
+                                                        .padding(horizontal = 10.dp, vertical = 8.dp)
+                                                ) {
+                                                    Text(
+                                                        text = primaryLanUrl,
+                                                        fontSize = 12.sp,
+                                                        fontFamily = FontFamily.Monospace,
+                                                        color = NeonCyan,
+                                                        modifier = Modifier.weight(1f)
+                                                    )
+                                                    IconButton(
+                                                        onClick = {
+                                                            clipboardManager.setText(AnnotatedString(primaryLanUrl))
+                                                            apiActionFeedback = "LAN manzil nusxalandi: $primaryLanUrl"
+                                                        },
+                                                        modifier = Modifier
+                                                            .size(32.dp)
+                                                            .testTag("btn_copy_api_url")
+                                                    ) {
+                                                        Icon(
+                                                            imageVector = Icons.Default.ContentCopy,
+                                                            contentDescription = "Manzilni nusxalaş",
+                                                            tint = NeonCyan,
+                                                            modifier = Modifier.size(16.dp)
+                                                        )
+                                                    }
+                                                }
+                                            }
+                                        }
+
+                                        if (localApiUrls.size > 1) {
+                                            Spacer(modifier = Modifier.height(6.dp))
+                                            Text(
+                                                text = "Qōşimça tarmoq manzillari: ${localApiUrls.drop(1).joinToString("  |  ")}",
+                                                fontSize = 10.sp,
+                                                fontFamily = FontFamily.Monospace,
+                                                color = TextSecondary
+                                            )
+                                        }
+                                    }
+                                }
+
+                                // API Key Card
+                                Surface(
+                                    color = Color(0xFF0F172A),
+                                    shape = RoundedCornerShape(12.dp),
+                                    border = androidx.compose.foundation.BorderStroke(1.dp, NeonGold.copy(alpha = 0.45f)),
+                                    modifier = Modifier.fillMaxWidth()
+                                ) {
+                                    Column(modifier = Modifier.padding(14.dp)) {
+                                        Text(
+                                            text = "API Kalit (X-API-Key)",
+                                            fontWeight = FontWeight.Bold,
+                                            fontSize = 13.sp,
+                                            color = NeonGold
+                                        )
+                                        Spacer(modifier = Modifier.height(4.dp))
+                                        Text(
+                                            text = "Har bir HTTP API sōrovida X-API-Key sarlavhasi orqali yuboriladi. Kalitni begonalarga oşkor qilmang.",
+                                            fontSize = 11.sp,
+                                            color = TextSecondary
+                                        )
+                                        Spacer(modifier = Modifier.height(8.dp))
+
+                                        Row(
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .background(DarkNavyBg, RoundedCornerShape(8.dp))
+                                                .border(1.dp, SurfaceLightDark, RoundedCornerShape(8.dp))
+                                                .padding(horizontal = 10.dp, vertical = 8.dp)
+                                        ) {
+                                            Text(
+                                                text = displayedKey,
+                                                fontSize = 12.sp,
+                                                fontFamily = FontFamily.Monospace,
+                                                color = TextPrimary,
+                                                modifier = Modifier.weight(1f)
+                                            )
+                                            IconButton(
+                                                onClick = { showApiKey = !showApiKey },
+                                                modifier = Modifier
+                                                    .size(34.dp)
+                                                    .testTag("btn_toggle_api_key")
+                                            ) {
+                                                Icon(
+                                                    imageVector = if (showApiKey) Icons.Default.VisibilityOff else Icons.Default.Visibility,
+                                                    contentDescription = "Kalitni kōrsatiş yoki yaşiriş",
+                                                    tint = TextSecondary,
+                                                    modifier = Modifier.size(18.dp)
+                                                )
+                                            }
+                                            IconButton(
+                                                onClick = {
+                                                    clipboardManager.setText(AnnotatedString(currentApiKey))
+                                                    apiActionFeedback = "API kalit nusxalandi"
+                                                },
+                                                modifier = Modifier
+                                                    .size(34.dp)
+                                                    .testTag("btn_copy_api_key")
+                                            ) {
+                                                Icon(
+                                                    imageVector = Icons.Default.ContentCopy,
+                                                    contentDescription = "API kalitni nusxalaş",
+                                                    tint = NeonCyan,
+                                                    modifier = Modifier.size(17.dp)
+                                                )
+                                            }
+                                        }
+
+                                        Spacer(modifier = Modifier.height(8.dp))
+
+                                        Row(
+                                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            modifier = Modifier.fillMaxWidth()
+                                        ) {
+                                            OutlinedButton(
+                                                onClick = {
+                                                    val regenerated = onRegenerateApiKey()
+                                                    if (regenerated.isNotBlank()) {
+                                                        currentApiKey = regenerated
+                                                        apiActionFeedback = "Yangi API kalit yaratildi"
+                                                    }
+                                                },
+                                                colors = ButtonDefaults.outlinedButtonColors(contentColor = NeonGold),
+                                                shape = RoundedCornerShape(8.dp),
+                                                modifier = Modifier.testTag("btn_regenerate_api_key")
+                                            ) {
+                                                Icon(imageVector = Icons.Default.Refresh, contentDescription = null, modifier = Modifier.size(15.dp))
+                                                Spacer(modifier = Modifier.width(6.dp))
+                                                Text("Yangi kalit yaratiş", fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                                            }
+
+                                            if (apiActionFeedback != null) {
+                                                Text(
+                                                    text = apiActionFeedback!!,
+                                                    fontSize = 11.sp,
+                                                    color = Color(0xFF10B981)
+                                                )
+                                            }
+                                        }
+                                    }
+                                }
+
+                                // Cloud & Endpoints Reference Card
+                                Surface(
+                                    color = Color(0xFF131D33),
+                                    shape = RoundedCornerShape(12.dp),
+                                    border = androidx.compose.foundation.BorderStroke(1.dp, SurfaceLightDark),
+                                    modifier = Modifier.fillMaxWidth()
+                                ) {
+                                    val curlExample = "curl -X POST $primaryLanUrl/api/v1/board/unlock -H \"X-API-Key: $currentApiKey\" -H \"Content-Type: application/json\" -d '{\"teacherName\":\"Ali Valiyev\",\"durationMinutes\":45}'"
+                                    Column(modifier = Modifier.padding(14.dp)) {
+                                        Text(
+                                            text = "Mavjud API nuqtalari (/api/v1/*)",
+                                            fontWeight = FontWeight.Bold,
+                                            fontSize = 13.sp,
+                                            color = NeonCyan
+                                        )
+                                        Spacer(modifier = Modifier.height(6.dp))
+                                        Text(
+                                            text = "Render Server API bazasi: ${serverUrl.trim().removeSuffix("/")}\nTelegram botda bulutli kalit oliş uçun: /api buyruḡi.",
+                                            fontSize = 11.sp,
+                                            color = TextSecondary
+                                        )
+                                        Spacer(modifier = Modifier.height(8.dp))
+
+                                        val endpointRows = listOf(
+                                            "GET  /api/v1/status" to "Server va joriy doska qisqa holati",
+                                            "GET  /api/v1/data" to "Doska, xonalar, ōqituvçilar, IT adminlar va jurnal",
+                                            "GET  /api/v1/board" to "Şu doskaning real vaqtdagi taymer va qulf holati",
+                                            "POST /api/v1/board/unlock" to "Doskani oçiş (teacherName, durationMinutes, targetRoomId)",
+                                            "POST /api/v1/board/lock" to "Doskani qulflaş (reason, targetRoomId)",
+                                            "POST /api/v1/board/extend" to "Dars vaqtini uzaytiriş (minutes, targetRoomId)",
+                                            "POST /api/v1/board/pause" to "Taymerni pauza qiliş yoki davom ettiriş",
+                                            "GET/POST/DELETE /api/v1/rooms" to "Xonalarni kōriş, qōşiş va ōçiriş",
+                                            "GET/POST/DELETE /api/v1/teachers" to "Ōqituvçilarni kōriş, qōşiş va ōçiriş",
+                                            "GET  /api/v1/logs" to "Kiriş va boşqaruv jurnali"
+                                        )
+
+                                        endpointRows.forEach { (route, desc) ->
+                                            Row(
+                                                modifier = Modifier
+                                                    .fillMaxWidth()
+                                                    .padding(vertical = 2.dp),
+                                                horizontalArrangement = Arrangement.SpaceBetween
+                                            ) {
+                                                Text(
+                                                    text = route,
+                                                    fontSize = 10.sp,
+                                                    fontFamily = FontFamily.Monospace,
+                                                    color = NeonCyan,
+                                                    modifier = Modifier.weight(1.1f)
+                                                )
+                                                Text(
+                                                    text = desc,
+                                                    fontSize = 10.sp,
+                                                    color = Color(0xFFCBD5E1),
+                                                    modifier = Modifier.weight(1.2f)
+                                                )
+                                            }
+                                        }
+
+                                        Spacer(modifier = Modifier.height(8.dp))
+                                        OutlinedButton(
+                                            onClick = {
+                                                clipboardManager.setText(AnnotatedString(curlExample))
+                                                apiActionFeedback = "curl namuna nusxalandi"
+                                            },
+                                            colors = ButtonDefaults.outlinedButtonColors(contentColor = NeonCyan),
+                                            shape = RoundedCornerShape(8.dp),
+                                            modifier = Modifier.testTag("btn_copy_curl_example")
+                                        ) {
+                                            Icon(imageVector = Icons.Default.ContentCopy, contentDescription = null, modifier = Modifier.size(14.dp))
+                                            Spacer(modifier = Modifier.width(6.dp))
+                                            Text("curl namunasini nusxalaş", fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                                        }
+                                    }
+                                }
+                            }
+                        }
                     }
                 }
 
@@ -1660,6 +2012,7 @@ fun AdminSettingsDialog(
 
                     Button(
                         onClick = {
+                            val resolvedPort = (apiPortText.toIntOrNull() ?: currentConfig.apiPort).coerceIn(1024, 65535)
                             val updated = currentConfig.copy(
                                 botToken = botToken.trim(),
                                 botUsername = botUsername.trim().removePrefix("@"),
@@ -1668,7 +2021,10 @@ fun AdminSettingsDialog(
                                 adminPin = adminPin.trim(),
                                 wallpaperUrl = wallpaperUrl.trim(),
                                 connectionMode = connectionMode,
-                                serverUrl = serverUrl.trim()
+                                serverUrl = serverUrl.trim(),
+                                apiEnabled = apiEnabled,
+                                apiPort = resolvedPort,
+                                apiKey = currentApiKey
                             )
                             onSaveConfig(updated)
                             onDismiss()

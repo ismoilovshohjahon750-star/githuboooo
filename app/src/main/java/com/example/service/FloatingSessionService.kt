@@ -30,11 +30,15 @@ import com.example.model.LessonSessionManager
 import com.example.model.BoardServerClient
 import com.example.model.SmartBoardPreferences
 import com.example.model.TelegramBotManager
+import com.example.server.EmbeddedWebServer
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
+import org.json.JSONArray
+import org.json.JSONObject
+import java.security.MessageDigest
 import kotlin.math.abs
 
 class FloatingSessionService : Service() {
@@ -56,6 +60,7 @@ class FloatingSessionService : Service() {
     private lateinit var prefs: SmartBoardPreferences
     private var botManager: TelegramBotManager? = null
     private var serverClient: BoardServerClient? = null
+    private var embeddedWebServer: EmbeddedWebServer? = null
 
     override fun onBind(intent: Intent?): IBinder? = null
 
@@ -82,6 +87,9 @@ class FloatingSessionService : Service() {
         // 3. 24/7 Telegram Bot boshqaruvini ishga tushirish
         initTelegramBot()
 
+        // 3.1 Mahalliy HTTP REST API serverini ishga tushirish
+        startOrReloadApiServer()
+
         // 4. Floating view tayyorlash
         buildFloatingView()
 
@@ -94,6 +102,10 @@ class FloatingSessionService : Service() {
         // Token o'zgarganda botni qayta ishga tushirish tinglovchisi
         LessonSessionManager.onReloadBotToken = {
             restartBotPolling()
+            startOrReloadApiServer()
+        }
+        LessonSessionManager.onReloadApiServer = {
+            startOrReloadApiServer()
         }
     }
 
@@ -307,6 +319,213 @@ class FloatingSessionService : Service() {
                 botManager?.stopPolling()
                 LessonSessionManager.botStatusText.value = "Bot tokeni sozlanmagan"
             }
+        }
+    }
+
+    private fun startOrReloadApiServer() {
+        val cfg = prefs.loadConfig()
+        val shouldRun = cfg.apiEnabled || cfg.isLocalWebServerEnabled
+        if (!shouldRun) {
+            embeddedWebServer?.stop()
+            embeddedWebServer = null
+            LessonSessionManager.apiServerStatusText.value = "Ōçirilgan"
+            LessonSessionManager.localApiUrls.value = emptyList()
+            return
+        }
+
+        val targetPort = cfg.apiPort.coerceIn(1024, 65535)
+        val existing = embeddedWebServer
+        if (existing != null && existing.isServerRunning() && existing.port == targetPort) {
+            val urls = EmbeddedWebServer.getLocalWifiUrls(targetPort)
+            LessonSessionManager.localApiUrls.value = urls
+            LessonSessionManager.apiServerStatusText.value = "Faol (Port: $targetPort)"
+            return
+        }
+
+        existing?.stop()
+        val mac = com.example.util.DeviceHardwareUtil.getDeviceMacAddress(this)
+        val hwId = try {
+            Settings.Secure.getString(contentResolver, Settings.Secure.ANDROID_ID) ?: "UNKNOWN"
+        } catch (_: Exception) {
+            "UNKNOWN"
+        }
+
+        val bridge = object : EmbeddedWebServer.LocalBoardBridge {
+            override fun getThisBoardStatus(): JSONObject {
+                val liveCfg = prefs.loadConfig()
+                return JSONObject().apply {
+                    put("boardId", liveCfg.boardId)
+                    put("roomName", liveCfg.roomName)
+                    put("macAddress", mac)
+                    put("androidId", hwId)
+                    put("isRegistered", prefs.isBoardRegistered())
+                    put("isLocked", LessonSessionManager.isLocked.value)
+                    put("isTimerPaused", LessonSessionManager.isPaused.value)
+                    put("secondsRemaining", LessonSessionManager.activeSeconds.value)
+                    put("sessionTotalSeconds", LessonSessionManager.sessionTotalSeconds.value)
+                    put("teacherName", LessonSessionManager.teacherName.value)
+                    put("connectionMode", liveCfg.connectionMode)
+                }
+            }
+
+            override fun getAppDataSnapshot(): JSONObject {
+                val roomsArr = JSONArray()
+                accessControl.getRooms().forEach { r ->
+                    roomsArr.put(JSONObject().apply {
+                        put("id", r.id)
+                        put("name", r.name)
+                        put("addedBy", r.addedBy)
+                        put("addedAt", r.addedAt)
+                    })
+                }
+                val teachersArr = JSONArray()
+                accessControl.getTeachers().forEach { t ->
+                    teachersArr.put(JSONObject().apply {
+                        put("id", t.id)
+                        put("name", t.name)
+                        put("role", t.role)
+                        put("addedAt", t.addedAt)
+                    })
+                }
+                val adminsArr = JSONArray()
+                accessControl.getItAdmins().forEach { a ->
+                    adminsArr.put(JSONObject().apply {
+                        put("id", a.id)
+                        put("name", a.name)
+                        put("role", a.role)
+                        put("addedAt", a.addedAt)
+                    })
+                }
+                val logsArr = JSONArray()
+                accessControl.getAccessLogs().forEach { l ->
+                    logsArr.put(JSONObject().apply {
+                        put("timestamp", l.timestamp)
+                        put("userId", l.userId)
+                        put("userName", l.userName)
+                        put("role", l.role)
+                        put("action", l.action)
+                    })
+                }
+                return JSONObject().apply {
+                    put("rooms", roomsArr)
+                    put("teachers", teachersArr)
+                    put("itAdmins", adminsArr)
+                    put("logs", logsArr)
+                }
+            }
+
+            override fun validateApiKey(candidate: String): Boolean {
+                val expected = prefs.getOrCreateApiKey()
+                val cleanCandidate = candidate.trim()
+                if (expected.isBlank() || cleanCandidate.isBlank()) return false
+                return MessageDigest.isEqual(
+                    cleanCandidate.toByteArray(Charsets.UTF_8),
+                    expected.toByteArray(Charsets.UTF_8)
+                )
+            }
+
+            override fun getApiKeyInfo(): JSONObject {
+                val liveCfg = prefs.loadConfig()
+                val key = liveCfg.apiKey
+                return JSONObject().apply {
+                    put("apiEnabled", liveCfg.apiEnabled)
+                    put("port", liveCfg.apiPort)
+                    put("apiKey", key)
+                    put("prefix", if (key.length >= 12) key.take(12) + "..." else key)
+                }
+            }
+
+            override fun regenerateApiKey(): String {
+                val newKey = prefs.regenerateApiKey()
+                serviceScope.launch(Dispatchers.Main) {
+                    LessonSessionManager.onDataChangedFromApi?.invoke()
+                }
+                return newKey
+            }
+
+            override fun unlockThisBoard(teacherName: String, durationMinutes: Int) {
+                serviceScope.launch(Dispatchers.Main) {
+                    executeUnlock(teacherName, durationMinutes, "THIS", isFromServer = false)
+                    accessControl.logAccess(0L, teacherName, "API orqali dars boşlandi ($durationMinutes daqiqa)")
+                    LessonSessionManager.onDataChangedFromApi?.invoke()
+                }
+            }
+
+            override fun lockThisBoard(reason: String) {
+                serviceScope.launch(Dispatchers.Main) {
+                    executeLock("THIS", isFromServer = false)
+                    accessControl.logAccess(0L, "API Tizimi", reason.ifBlank { "API orqali doska qulflandi" })
+                    LessonSessionManager.onDataChangedFromApi?.invoke()
+                }
+            }
+
+            override fun extendThisBoard(minutes: Int) {
+                serviceScope.launch(Dispatchers.Main) {
+                    val handler = LessonSessionManager.onExtendMinutes
+                    if (handler != null) {
+                        handler.invoke(minutes)
+                    } else {
+                        val addSecs = minutes * 60
+                        LessonSessionManager.activeSeconds.value += addSecs
+                        LessonSessionManager.sessionTotalSeconds.value += addSecs
+                    }
+                    accessControl.logAccess(0L, "API Tizimi", "API orqali +$minutes daqiqa qōşildi")
+                    LessonSessionManager.onDataChangedFromApi?.invoke()
+                }
+            }
+
+            override fun setThisBoardPaused(paused: Boolean): Boolean {
+                serviceScope.launch(Dispatchers.Main) {
+                    if (LessonSessionManager.isPaused.value != paused) {
+                        val toggle = LessonSessionManager.onTogglePause
+                        if (toggle != null) {
+                            toggle.invoke()
+                        } else {
+                            LessonSessionManager.isPaused.value = paused
+                        }
+                    }
+                    accessControl.logAccess(
+                        0L,
+                        "API Tizimi",
+                        if (paused) "API orqali taymer pauza qilindi" else "API orqali taymer davom ettirildi"
+                    )
+                    LessonSessionManager.onDataChangedFromApi?.invoke()
+                }
+                return paused
+            }
+
+            override fun syncRoomAdded(id: String, name: String, addedBy: String) {
+                accessControl.addRoom(id, name, addedBy)
+                accessControl.logAccess(0L, addedBy, "API orqali xona qōşildi: $name ($id)")
+            }
+
+            override fun syncRoomRemoved(id: String) {
+                accessControl.removeRoom(id)
+                accessControl.logAccess(0L, "API Tizimi", "API orqali xona ōçirildi: $id")
+            }
+
+            override fun syncTeacherAdded(id: Long, name: String) {
+                accessControl.addTeacher(id, name)
+                accessControl.logAccess(id, name, "API orqali ōqituvçi qōşildi: $name")
+            }
+
+            override fun syncTeacherRemoved(id: Long) {
+                accessControl.removeTeacher(id)
+                accessControl.logAccess(id, "API Tizimi", "API orqali ōqituvçi ōçirildi: $id")
+            }
+        }
+
+        val server = EmbeddedWebServer(this, targetPort, bridge)
+        val started = server.start()
+        if (started) {
+            embeddedWebServer = server
+            val urls = EmbeddedWebServer.getLocalWifiUrls(targetPort)
+            LessonSessionManager.localApiUrls.value = urls
+            LessonSessionManager.apiServerStatusText.value = "Faol (Port: $targetPort)"
+        } else {
+            embeddedWebServer = null
+            LessonSessionManager.localApiUrls.value = emptyList()
+            LessonSessionManager.apiServerStatusText.value = "Xatolik (Port $targetPort band)"
         }
     }
 
@@ -616,6 +835,8 @@ class FloatingSessionService : Service() {
         updateJob?.cancel()
         botManager?.stopPolling()
         serverClient?.stopPolling()
+        embeddedWebServer?.stop()
+        embeddedWebServer = null
         removeFloatingView()
         floatingView = null
 

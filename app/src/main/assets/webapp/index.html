@@ -1196,6 +1196,28 @@
                 </div>
                 <div class="card-meta">Doska tarmoqqa ulanganda boşqaruv panelining yuqori qismida avtomatik ravişda "Yangi interaktiv doska aniqlandi" bildirişnomasi çiqadi.</div>
               </div>
+
+              <div id="apiSettingsCard" class="card hidden">
+                <div class="card-title" style="margin-bottom: 6px;">Taşqi REST API Tizimi (/api/v1/*)</div>
+                <div class="card-meta" style="margin-bottom: 8px;">
+                  Ilova ma’lumotlarini oliş va doskani masofadan qulflaş/oçiş uçun sōrovlarga <strong>X-API-Key</strong> sarlavhasini qōşing.
+                </div>
+                <div class="code-copy-box">
+                  <span id="apiKeyDisplay">••••••••••••••••</span>
+                  <div style="display: flex; gap: 6px; flex-shrink: 0;">
+                    <button class="btn btn-secondary btn-sm" id="toggleApiKeyBtn" onclick="toggleApiKeyDisplay()">Kōrsatiş</button>
+                    <button class="btn btn-secondary btn-sm" onclick="copyApiKeyValue()">Nusxalaş</button>
+                  </div>
+                </div>
+                <div class="board-info-box" style="margin-bottom: 10px;">
+                  <div class="board-info-row"><span>GET /api/v1/status</span><strong>Qisqa holat</strong></div>
+                  <div class="board-info-row"><span>GET /api/v1/data</span><strong>Barça ma’lumotlar</strong></div>
+                  <div class="board-info-row"><span>POST /api/v1/board/unlock</span><strong>Doskani oçiş</strong></div>
+                  <div class="board-info-row"><span>POST /api/v1/board/lock</span><strong>Doskani qulflaş</strong></div>
+                  <div class="board-info-row"><span>POST /api/v1/board/extend</span><strong>+10 daqiqa qōşiş</strong></div>
+                </div>
+                <button class="btn btn-primary btn-sm" onclick="regenerateWebApiKey()">Yangi API kalit yaratiş</button>
+              </div>
             </div>
           </div>
         </section>
@@ -1263,6 +1285,8 @@
     let refreshTimer = null;
     let backendPingTimer = null;
     let actionPending = false;
+    let cachedApiKey = '';
+    let isApiKeyRevealed = false;
 
     const ICON_UNLOCK = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="11" width="18" height="11" rx="2"></rect><path d="M7 11V7a5 5 0 0 1 9.9-1"></path></svg>';
     const ICON_LOCK = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="11" width="18" height="11" rx="2"></rect><path d="M7 11V7a5 5 0 0 1 10 0v4"></path></svg>';
@@ -1451,6 +1475,10 @@
       document.getElementById('itAdminsSection').classList.toggle('hidden', !isSuperAdmin);
       document.getElementById('clearLogsBtn').classList.toggle('hidden', !isSuperAdmin);
       document.getElementById('apkSetupCard').classList.toggle('hidden', !isAdmin);
+      document.getElementById('apiSettingsCard').classList.toggle('hidden', !isAdmin);
+      if (isAdmin && !cachedApiKey) {
+        loadApiKeyInfo();
+      }
 
       // Summary Stats
       const onlineBoards = (state.boards || []).filter((b) => b.isOnline && b.isRegistered);
@@ -1795,6 +1823,56 @@
         navigator.clipboard.writeText(text).then(() => showToast('Manzil nusxalandi'));
       } else {
         showToast(text);
+      }
+    }
+
+    function updateApiKeyDisplay() {
+      const displayEl = document.getElementById('apiKeyDisplay');
+      const toggleBtn = document.getElementById('toggleApiKeyBtn');
+      if (!displayEl) return;
+      if (!cachedApiKey) {
+        displayEl.textContent = 'Kalit mavjud emas';
+        return;
+      }
+      if (isApiKeyRevealed) {
+        displayEl.textContent = cachedApiKey;
+        if (toggleBtn) toggleBtn.textContent = 'Yaşiriş';
+      } else {
+        const masked = cachedApiKey.length > 14
+          ? cachedApiKey.slice(0, 12) + '••••••••••••' + cachedApiKey.slice(-4)
+          : '••••••••••••••••';
+        displayEl.textContent = masked;
+        if (toggleBtn) toggleBtn.textContent = 'Kōrsatiş';
+      }
+    }
+
+    async function loadApiKeyInfo() {
+      try {
+        const data = await apiFetch('/api/keys');
+        cachedApiKey = data.apiKey || '';
+        updateApiKeyDisplay();
+      } catch (_) {}
+    }
+
+    function toggleApiKeyDisplay() {
+      isApiKeyRevealed = !isApiKeyRevealed;
+      updateApiKeyDisplay();
+    }
+
+    function copyApiKeyValue() {
+      if (!cachedApiKey) return showToast('API kalit yuklanmagan');
+      copyTextValue(cachedApiKey);
+    }
+
+    async function regenerateWebApiKey() {
+      try {
+        const data = await apiFetch('/api/keys/regenerate', { method: 'POST', body: '{}' });
+        cachedApiKey = data.apiKey || '';
+        isApiKeyRevealed = true;
+        updateApiKeyDisplay();
+        showToast('Yangi API kalit yaratildi');
+      } catch (err) {
+        showToast(err.message);
       }
     }
 

@@ -18,7 +18,10 @@ data class SmartBoardConfig(
     val isRegistered: Boolean = false,
     val connectionMode: String = MODE_RENDER_SERVER,
     val serverUrl: String = DEFAULT_SERVER_URL,
-    val isLocalWebServerEnabled: Boolean = false
+    val isLocalWebServerEnabled: Boolean = false,
+    val apiEnabled: Boolean = true,
+    val apiPort: Int = 3000,
+    val apiKey: String = ""
 ) {
     companion object {
         const val DEFAULT_BOT_TOKEN = ""
@@ -32,6 +35,30 @@ data class SmartBoardConfig(
 class SmartBoardPreferences(context: Context) {
     private val prefs: SharedPreferences =
         context.getSharedPreferences("smartboard_86_prefs", Context.MODE_PRIVATE)
+    private val secureRandom = java.security.SecureRandom()
+
+    fun generateSecureApiKey(): String {
+        val bytes = ByteArray(24)
+        secureRandom.nextBytes(bytes)
+        val hex = bytes.joinToString("") { "%02x".format(it) }
+        return "sb_live_$hex"
+    }
+
+    @Synchronized
+    fun getOrCreateApiKey(): String {
+        val existing = prefs.getString(KEY_API_KEY, "")?.trim().orEmpty()
+        if (existing.isNotBlank()) return existing
+        val created = generateSecureApiKey()
+        prefs.edit().putString(KEY_API_KEY, created).apply()
+        return created
+    }
+
+    @Synchronized
+    fun regenerateApiKey(): String {
+        val created = generateSecureApiKey()
+        prefs.edit().putString(KEY_API_KEY, created).commit()
+        return created
+    }
 
     fun loadConfig(): SmartBoardConfig {
         val configuredToken = try {
@@ -91,7 +118,10 @@ class SmartBoardPreferences(context: Context) {
             isRegistered = prefs.getBoolean(KEY_IS_REGISTERED, false),
             connectionMode = prefs.getString(KEY_CONNECTION_MODE, SmartBoardConfig.MODE_RENDER_SERVER) ?: SmartBoardConfig.MODE_RENDER_SERVER,
             serverUrl = resolvedServerUrl,
-            isLocalWebServerEnabled = isLocalWebEnabled
+            isLocalWebServerEnabled = isLocalWebEnabled,
+            apiEnabled = prefs.getBoolean(KEY_API_ENABLED, true),
+            apiPort = prefs.getInt(KEY_API_PORT, 3000).coerceIn(1024, 65535),
+            apiKey = getOrCreateApiKey()
         )
     }
 
@@ -129,6 +159,7 @@ class SmartBoardPreferences(context: Context) {
     }
 
     fun saveConfig(config: SmartBoardConfig) {
+        val resolvedApiKey = config.apiKey.trim().ifBlank { getOrCreateApiKey() }
         prefs.edit().apply {
             putString(KEY_BOT_TOKEN, config.botToken)
             putString(KEY_BOT_USERNAME, config.botUsername)
@@ -144,6 +175,9 @@ class SmartBoardPreferences(context: Context) {
             putString(KEY_CONNECTION_MODE, config.connectionMode)
             putString(KEY_SERVER_URL, config.serverUrl)
             putBoolean(KEY_LOCAL_WEB_SERVER_ENABLED, config.isLocalWebServerEnabled)
+            putBoolean(KEY_API_ENABLED, config.apiEnabled)
+            putInt(KEY_API_PORT, config.apiPort.coerceIn(1024, 65535))
+            putString(KEY_API_KEY, resolvedApiKey)
             putBoolean(KEY_MASTER_ROLE_INITIALIZED, true)
             apply()
         }
@@ -164,6 +198,9 @@ class SmartBoardPreferences(context: Context) {
         private const val KEY_CONNECTION_MODE = "key_connection_mode"
         private const val KEY_SERVER_URL = "key_server_url"
         private const val KEY_LOCAL_WEB_SERVER_ENABLED = "key_local_web_server_enabled"
+        private const val KEY_API_ENABLED = "key_api_enabled"
+        private const val KEY_API_PORT = "key_api_port"
+        private const val KEY_API_KEY = "key_api_key"
         private const val KEY_MASTER_ROLE_INITIALIZED = "key_master_role_initialized"
         private const val KEY_DEPLOY_EPOCH = "key_deploy_epoch"
         private const val KEY_WAS_SERVER_SYNCED = "key_was_server_synced"

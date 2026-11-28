@@ -14,6 +14,8 @@ object LessonSessionManager {
     val teacherName = MutableStateFlow("Ōqituvçi")
     val currentRoomId = MutableStateFlow("XONA-1")
     val botStatusText = MutableStateFlow("Kutilmoqda")
+    val apiServerStatusText = MutableStateFlow("Ōçirilgan")
+    val localApiUrls = MutableStateFlow<List<String>>(emptyList())
 
     // Botdan kelgan buyruqlar uchun hodisalar
     var onUnlockFromBot: ((teacherName: String, durationMinutes: Int, targetRoomId: String) -> Unit)? = null
@@ -26,6 +28,8 @@ object LessonSessionManager {
     var onOpenApp: (() -> Unit)? = null
     var onOpenWhiteboard: (() -> Unit)? = null
     var onReloadBotToken: (() -> Unit)? = null
+    var onReloadApiServer: (() -> Unit)? = null
+    var onDataChangedFromApi: (() -> Unit)? = null
 
     // Yangi doska aniqlanganda yoki botdan xona ro'yxatdan o'tkazilganda
     var onBoardRegisteredFromBot: ((boardId: String, roomName: String) -> Unit)? = null

@@ -36,9 +36,26 @@ import javax.crypto.spec.SecretKeySpec
 
 class EmbeddedWebServer(
     private val context: Context,
-    val port: Int = DEFAULT_PORT
+    val port: Int = DEFAULT_PORT,
+    private val bridge: LocalBoardBridge? = null
 ) {
     private val tag = "EmbeddedWebServer"
+
+    interface LocalBoardBridge {
+        fun getThisBoardStatus(): JSONObject
+        fun getAppDataSnapshot(): JSONObject
+        fun validateApiKey(candidate: String): Boolean
+        fun getApiKeyInfo(): JSONObject
+        fun regenerateApiKey(): String?
+        fun unlockThisBoard(teacherName: String, durationMinutes: Int)
+        fun lockThisBoard(reason: String)
+        fun extendThisBoard(minutes: Int)
+        fun setThisBoardPaused(paused: Boolean): Boolean
+        fun syncRoomAdded(id: String, name: String, addedBy: String)
+        fun syncRoomRemoved(id: String)
+        fun syncTeacherAdded(id: Long, name: String)
+        fun syncTeacherRemoved(id: Long)
+    }
 
     private val dbFile = File(context.filesDir, "smartboard_web_db.json")
     private val dbLock = Any()
@@ -210,6 +227,8 @@ class EmbeddedWebServer(
             val rawTarget = requestLineParts[1]
             val qIdx = rawTarget.indexOf('?')
             val rawPath = if (qIdx >= 0) rawTarget.substring(0, qIdx) else rawTarget
+            val queryString = if (qIdx >= 0 && qIdx + 1 < rawTarget.length) rawTarget.substring(qIdx + 1) else ""
+            val queryParams = parseQueryParams(queryString)
             val pathname = if (rawPath.length > 1 && rawPath.endsWith("/")) {
                 rawPath.dropLast(1)
             } else {
@@ -242,11 +261,11 @@ class EmbeddedWebServer(
                 ?: socket.inetAddress?.hostAddress
                 ?: ""
 
-            routeRequest(method, pathname, headers, bodyBytes, clientIp, output)
+            routeRequest(method, pathname, queryParams, headers, bodyBytes, clientIp, output)
         } catch (e: SocketTimeoutException) {
             // Normal keepalive/timeout
         } catch (e: Exception) {
-            Log.w(tag, "HTTP so'rovini qayta ishlashda xato: ${e.message}")
+            Log.w(tag, "HTTP sōrovini qayta işlaşda xato: ${e.message}")
             try {
                 sendJson(
                     socket.getOutputStream(),
@@ -295,13 +314,15 @@ class EmbeddedWebServer(
     private fun routeRequest(
         method: String,
         pathname: String,
+        queryParams: Map<String, String>,
         headers: Map<String, String>,
         bodyBytes: ByteArray,
         clientIp: String,
         out: OutputStream
     ) {
+        val corsOrigin = resolveCorsOrigin(pathname, headers)
         if (method == "OPTIONS") {
-            sendEmpty(out, 204)
+            sendEmpty(out, 204, corsOrigin)
             return
         }
 
@@ -313,7 +334,7 @@ class EmbeddedWebServer(
                 try {
                     JSONObject(raw)
                 } catch (_: Exception) {
-                    sendJson(out, 400, JSONObject().put("error", "Notōḡri JSON formati"))
+                    sendJson(out, 400, JSONObject().put("error", "Notōḡri JSON formati"), corsOrigin)
                     return
                 }
             }
@@ -959,8 +980,439 @@ class EmbeddedWebServer(
             return
         }
 
+        // API Key management routes (Web Dashboard Admin/SuperAdmin)
+        if (method == "GET" && pathname == "/api/keys") {
+            val authUser = getAuthenticatedUser(headers, out) ?: return
+            if (!requireAdminUser(authUser, out)) return
+            val info = bridge?.getApiKeyInfo() ?: synchronized(dbLock) {
+                val rawKey = db.optString("apiKey", "")
+                JSONObject().apply {
+                    put("apiKey", rawKey)
+                    put("prefix", if (rawKey.length >= 12) rawKey.take(12) + "..." else rawKey)
+                    put("port", port)
+                }
+            }
+            sendJson(out, 200, info, corsOrigin)
+            return
+        }
+
+        if (method == "POST" && pathname == "/api/keys/regenerate") {
+            val authUser = getAuthenticatedUser(headers, out) ?: return
+            if (!requireAdminUser(authUser, out)) return
+            val newKey = bridge?.regenerateApiKey() ?: synchronized(dbLock) {
+                val generated = generateApiKeyToken()
+                db.put("apiKey", generated)
+                saveDatabaseLocked()
+                generated
+            }
+            synchronized(dbLock) {
+                logAccessLocked(authUser.id, authUser.name, authUser.role, "API kalit yangilandi")
+            }
+            sendJson(
+                out,
+                200,
+                JSONObject().apply {
+                    put("status", "ok")
+                    put("apiKey", newKey)
+                    put("prefix", newKey.take(12) + "...")
+                },
+                corsOrigin
+            )
+            return
+        }
+
+        // ==========================================
+        // EXTERNAL REST API v1 (/api/v1/*)
+        // ==========================================
+        if (pathname == "/api/v1/status" || pathname == "/api/v1/info") {
+            if (method != "GET") {
+                sendJson(out, 405, JSONObject().put("error", "Faqat GET usuli qōllab-quvvatlanadi"), corsOrigin)
+                return
+            }
+            authenticateApiAccess(headers, out, corsOrigin) ?: return
+            val payload = buildV1StatusPayload()
+            sendJson(out, 200, payload, corsOrigin)
+            return
+        }
+
+        if (pathname == "/api/v1/data") {
+            if (method != "GET") {
+                sendJson(out, 405, JSONObject().put("error", "Faqat GET usuli qōllab-quvvatlanadi"), corsOrigin)
+                return
+            }
+            authenticateApiAccess(headers, out, corsOrigin) ?: return
+            val limit = (queryParams["limit"]?.toIntOrNull() ?: 100).coerceIn(1, 500)
+            val payload = buildV1DataPayload(limit)
+            sendJson(out, 200, payload, corsOrigin)
+            return
+        }
+
+        if (pathname == "/api/v1/board" && method == "GET") {
+            authenticateApiAccess(headers, out, corsOrigin) ?: return
+            val boardState = bridge?.getThisBoardStatus() ?: JSONObject().apply {
+                put("boardId", "LOCAL_SERVER")
+                put("roomName", "Markaziy Server")
+                put("isLocked", true)
+                put("secondsRemaining", 0)
+            }
+            sendJson(out, 200, JSONObject().put("status", "ok").put("board", boardState), corsOrigin)
+            return
+        }
+
+        if (pathname == "/api/v1/boards" && method == "GET") {
+            authenticateApiAccess(headers, out, corsOrigin) ?: return
+            val now = System.currentTimeMillis()
+            val arr = JSONArray()
+            for ((key, b) in connectedBoards.entries) {
+                arr.put(b.toJson(key, now))
+            }
+            val rooms = synchronized(dbLock) { JSONArray((db.optJSONArray("rooms") ?: JSONArray()).toString()) }
+            sendJson(
+                out,
+                200,
+                JSONObject().apply {
+                    put("status", "ok")
+                    put("thisBoard", bridge?.getThisBoardStatus() ?: JSONObject.NULL)
+                    put("boards", arr)
+                    put("rooms", rooms)
+                },
+                corsOrigin
+            )
+            return
+        }
+
+        if (pathname == "/api/v1/board/unlock" && method == "POST") {
+            val actor = authenticateApiAccess(headers, out, corsOrigin) ?: return
+            val rawTarget = bodyJson.optString("targetRoomId", "").trim()
+            val target = rawTarget.uppercase(Locale.US)
+            val duration = bodyJson.optInt("durationMinutes", 45).coerceIn(1, 240)
+            val teacher = bodyJson.optString("teacherName", "").trim().take(80)
+                .ifBlank { actor.name.ifBlank { "API Tizimi" } }
+
+            val applyLocal = bridge != null && (
+                target.isBlank() ||
+                    target == "THIS" ||
+                    target == "LOCAL" ||
+                    target == "ALL" ||
+                    matchesThisDevice(target, bridge.getThisBoardStatus())
+                )
+
+            if (applyLocal) {
+                bridge?.unlockThisBoard(teacher, duration)
+            }
+            if (target.isNotBlank() && target != "THIS" && target != "LOCAL" && target != "ALL") {
+                enqueueCommandForTarget(
+                    target,
+                    JSONObject().apply {
+                        put("type", "UNLOCK")
+                        put("teacherName", teacher)
+                        put("durationMinutes", duration)
+                        put("targetRoomId", target)
+                    }
+                )
+            }
+            synchronized(dbLock) {
+                val targetDesc = target.ifBlank { "Joriy doska" }
+                logAccessLocked(actor.id, actor.name, actor.role, "API orqali oçildi: $targetDesc ($duration daqiqa)")
+            }
+            bridge?.let {
+                LessonSessionManagerInvokeHelper.notifyDataChanged()
+            }
+            sendJson(
+                out,
+                200,
+                JSONObject().apply {
+                    put("status", "ok")
+                    put("action", "unlock")
+                    put("appliedLocally", applyLocal)
+                    put("targetRoomId", target.ifBlank { "THIS" })
+                    put("teacherName", teacher)
+                    put("durationMinutes", duration)
+                    put("serverTime", getFormattedTime())
+                },
+                corsOrigin
+            )
+            return
+        }
+
+        if (pathname == "/api/v1/board/lock" && method == "POST") {
+            val actor = authenticateApiAccess(headers, out, corsOrigin) ?: return
+            val rawTarget = bodyJson.optString("targetRoomId", "").trim()
+            val target = rawTarget.uppercase(Locale.US)
+            val reason = bodyJson.optString("reason", "").trim().take(120)
+                .ifBlank { "API orqali qulflandi" }
+
+            val applyLocal = bridge != null && (
+                target.isBlank() ||
+                    target == "THIS" ||
+                    target == "LOCAL" ||
+                    target == "ALL" ||
+                    matchesThisDevice(target, bridge.getThisBoardStatus())
+                )
+
+            if (applyLocal) {
+                bridge?.lockThisBoard(reason)
+            }
+            if (target.isNotBlank() && target != "THIS" && target != "LOCAL" && target != "ALL") {
+                enqueueCommandForTarget(
+                    target,
+                    JSONObject().apply {
+                        put("type", "LOCK")
+                        put("targetRoomId", target)
+                        put("reason", reason)
+                    }
+                )
+            }
+            synchronized(dbLock) {
+                val targetDesc = target.ifBlank { "Joriy doska" }
+                logAccessLocked(actor.id, actor.name, actor.role, "API orqali qulflandi: $targetDesc")
+            }
+            LessonSessionManagerInvokeHelper.notifyDataChanged()
+            sendJson(
+                out,
+                200,
+                JSONObject().apply {
+                    put("status", "ok")
+                    put("action", "lock")
+                    put("appliedLocally", applyLocal)
+                    put("targetRoomId", target.ifBlank { "THIS" })
+                    put("reason", reason)
+                    put("serverTime", getFormattedTime())
+                },
+                corsOrigin
+            )
+            return
+        }
+
+        if (pathname == "/api/v1/board/extend" && method == "POST") {
+            val actor = authenticateApiAccess(headers, out, corsOrigin) ?: return
+            val target = bodyJson.optString("targetRoomId", "").trim().uppercase(Locale.US)
+            val minutes = bodyJson.optInt("minutes", 10).coerceIn(1, 120)
+
+            val applyLocal = bridge != null && (
+                target.isBlank() ||
+                    target == "THIS" ||
+                    target == "LOCAL" ||
+                    target == "ALL" ||
+                    matchesThisDevice(target, bridge.getThisBoardStatus())
+                )
+
+            if (applyLocal) {
+                bridge?.extendThisBoard(minutes)
+            }
+            if (target.isNotBlank() && target != "THIS" && target != "LOCAL" && target != "ALL") {
+                enqueueCommandForTarget(
+                    target,
+                    JSONObject().apply {
+                        put("type", "EXTEND")
+                        put("minutes", minutes)
+                        put("targetRoomId", target)
+                    }
+                )
+            }
+            synchronized(dbLock) {
+                val targetDesc = target.ifBlank { "Joriy doska" }
+                logAccessLocked(actor.id, actor.name, actor.role, "API orqali +$minutes daqiqa qōşildi: $targetDesc")
+            }
+            LessonSessionManagerInvokeHelper.notifyDataChanged()
+            sendJson(
+                out,
+                200,
+                JSONObject().apply {
+                    put("status", "ok")
+                    put("action", "extend")
+                    put("appliedLocally", applyLocal)
+                    put("minutes", minutes)
+                    put("serverTime", getFormattedTime())
+                },
+                corsOrigin
+            )
+            return
+        }
+
+        if (pathname == "/api/v1/board/pause" && method == "POST") {
+            val actor = authenticateApiAccess(headers, out, corsOrigin) ?: return
+            if (bridge == null) {
+                sendJson(out, 400, JSONObject().put("error", "Mahalliy doska taymeri mavjud emas"), corsOrigin)
+                return
+            }
+            val currentPaused = bridge.getThisBoardStatus().optBoolean("isTimerPaused", false)
+            val targetPaused = if (bodyJson.has("paused")) bodyJson.optBoolean("paused", !currentPaused) else !currentPaused
+            val applied = bridge.setThisBoardPaused(targetPaused)
+            synchronized(dbLock) {
+                logAccessLocked(
+                    actor.id,
+                    actor.name,
+                    actor.role,
+                    if (applied) "API orqali taymer pauza qilindi" else "API orqali taymer davom ettirildi"
+                )
+            }
+            sendJson(
+                out,
+                200,
+                JSONObject().apply {
+                    put("status", "ok")
+                    put("isTimerPaused", applied)
+                },
+                corsOrigin
+            )
+            return
+        }
+
+        if (pathname == "/api/v1/rooms") {
+            val actor = authenticateApiAccess(headers, out, corsOrigin) ?: return
+            if (method == "GET") {
+                val snap = buildV1DataPayload(50)
+                sendJson(out, 200, JSONObject().put("status", "ok").put("rooms", snap.optJSONArray("rooms")), corsOrigin)
+                return
+            }
+            if (method == "POST") {
+                val roomId = bodyJson.optString("id", "").trim().uppercase(Locale.US)
+                val roomName = bodyJson.optString("name", "").trim().take(80)
+                if (roomId.length < 2 || roomName.length < 2) {
+                    sendJson(out, 400, JSONObject().put("error", "Xona ID va nomi kamida 2 belgidan iborat bōlişi kerak"), corsOrigin)
+                    return
+                }
+                synchronized(dbLock) {
+                    val rooms = db.optJSONArray("rooms") ?: JSONArray().also { db.put("rooms", it) }
+                    var existing: JSONObject? = null
+                    for (i in 0 until rooms.length()) {
+                        val r = rooms.optJSONObject(i) ?: continue
+                        if (r.optString("id", "").equals(roomId, ignoreCase = true)) {
+                            existing = r
+                            break
+                        }
+                    }
+                    if (existing != null) {
+                        existing.put("name", roomName)
+                        existing.put("addedBy", actor.name)
+                        existing.put("addedAt", getFormattedTime())
+                    } else {
+                        rooms.put(JSONObject().apply {
+                            put("id", roomId)
+                            put("name", roomName)
+                            put("addedBy", actor.name)
+                            put("addedAt", getFormattedTime())
+                        })
+                    }
+                    newlyDetectedHistory.remove(roomId)
+                    saveDatabaseLocked()
+                    logAccessLocked(actor.id, actor.name, actor.role, "API orqali xona saqlandi: $roomName ($roomId)")
+                }
+                bridge?.syncRoomAdded(roomId, roomName, actor.name)
+                LessonSessionManagerInvokeHelper.notifyDataChanged()
+                sendJson(out, 200, JSONObject().put("status", "ok").put("id", roomId).put("name", roomName), corsOrigin)
+                return
+            }
+        }
+
+        if (pathname.startsWith("/api/v1/rooms/") && method == "DELETE") {
+            val actor = authenticateApiAccess(headers, out, corsOrigin) ?: return
+            val targetId = decodeSegment(pathname.removePrefix("/api/v1/rooms/")).trim().uppercase(Locale.US)
+            if (targetId.isBlank()) {
+                sendJson(out, 400, JSONObject().put("error", "Xona ID kōrsatilmagan"), corsOrigin)
+                return
+            }
+            synchronized(dbLock) {
+                val rooms = db.optJSONArray("rooms") ?: JSONArray()
+                val nextRooms = JSONArray()
+                for (i in 0 until rooms.length()) {
+                    val r = rooms.optJSONObject(i) ?: continue
+                    if (!r.optString("id", "").equals(targetId, ignoreCase = true)) {
+                        nextRooms.put(r)
+                    }
+                }
+                db.put("rooms", nextRooms)
+                boardQueues.remove(targetId)
+                newlyDetectedHistory.remove(targetId)
+                saveDatabaseLocked()
+                logAccessLocked(actor.id, actor.name, actor.role, "API orqali xona ōçirildi: $targetId")
+            }
+            bridge?.syncRoomRemoved(targetId)
+            LessonSessionManagerInvokeHelper.notifyDataChanged()
+            sendJson(out, 200, JSONObject().put("status", "ok").put("deletedId", targetId), corsOrigin)
+            return
+        }
+
+        if (pathname == "/api/v1/teachers") {
+            val actor = authenticateApiAccess(headers, out, corsOrigin) ?: return
+            if (method == "GET") {
+                val snap = buildV1DataPayload(50)
+                sendJson(out, 200, JSONObject().put("status", "ok").put("teachers", snap.optJSONArray("teachers")), corsOrigin)
+                return
+            }
+            if (method == "POST") {
+                val teacherId = bodyJson.optLong("id", 0L)
+                val name = bodyJson.optString("name", "").trim().take(80)
+                if (teacherId <= 0L || name.isBlank()) {
+                    sendJson(out, 400, JSONObject().put("error", "Ōqituvçi Telegram ID (musbat son) va ismi kiritilişi kerak"), corsOrigin)
+                    return
+                }
+                bridge?.syncTeacherAdded(teacherId, name)
+                synchronized(dbLock) {
+                    val teachers = db.optJSONArray("teachers") ?: JSONArray().also { db.put("teachers", it) }
+                    var updated = false
+                    for (i in 0 until teachers.length()) {
+                        val t = teachers.optJSONObject(i) ?: continue
+                        if (t.optLong("id", -1L) == teacherId) {
+                            t.put("name", name)
+                            updated = true
+                            break
+                        }
+                    }
+                    if (!updated) {
+                        teachers.put(JSONObject().apply {
+                            put("id", teacherId)
+                            put("username", "tg_$teacherId")
+                            put("name", name)
+                            put("passwordHash", "")
+                            put("addedAt", getFormattedTime())
+                        })
+                    }
+                    saveDatabaseLocked()
+                    logAccessLocked(actor.id, actor.name, actor.role, "API orqali ōqituvçi qōşildi: $name ($teacherId)")
+                }
+                LessonSessionManagerInvokeHelper.notifyDataChanged()
+                sendJson(out, 200, JSONObject().put("status", "ok").put("id", teacherId).put("name", name), corsOrigin)
+                return
+            }
+        }
+
+        if (pathname.startsWith("/api/v1/teachers/") && method == "DELETE") {
+            val actor = authenticateApiAccess(headers, out, corsOrigin) ?: return
+            val targetId = decodeSegment(pathname.removePrefix("/api/v1/teachers/")).toLongOrNull()
+            if (targetId == null || targetId <= 0L) {
+                sendJson(out, 400, JSONObject().put("error", "Notōḡri ōqituvçi ID"), corsOrigin)
+                return
+            }
+            bridge?.syncTeacherRemoved(targetId)
+            synchronized(dbLock) {
+                val teachers = db.optJSONArray("teachers") ?: JSONArray()
+                val next = JSONArray()
+                for (i in 0 until teachers.length()) {
+                    val t = teachers.optJSONObject(i) ?: continue
+                    if (t.optLong("id", -1L) != targetId) next.put(t)
+                }
+                db.put("teachers", next)
+                saveDatabaseLocked()
+                logAccessLocked(actor.id, actor.name, actor.role, "API orqali ōqituvçi ōçirildi: $targetId")
+            }
+            LessonSessionManagerInvokeHelper.notifyDataChanged()
+            sendJson(out, 200, JSONObject().put("status", "ok").put("deletedId", targetId), corsOrigin)
+            return
+        }
+
+        if (pathname == "/api/v1/logs" && method == "GET") {
+            authenticateApiAccess(headers, out, corsOrigin) ?: return
+            val limit = (queryParams["limit"]?.toIntOrNull() ?: 50).coerceIn(1, 500)
+            val snap = buildV1DataPayload(limit)
+            sendJson(out, 200, JSONObject().put("status", "ok").put("logs", snap.optJSONArray("logs")), corsOrigin)
+            return
+        }
+
         // Board APK endpoints
         if (method == "GET" && pathname == "/api/board/list") {
+            authenticateApiAccess(headers, out, corsOrigin) ?: return
             val payload = synchronized(dbLock) {
                 val now = System.currentTimeMillis()
                 val arr = JSONArray()
@@ -972,7 +1424,7 @@ class EmbeddedWebServer(
                     put("rooms", db.optJSONArray("rooms") ?: JSONArray())
                 }
             }
-            sendJson(out, 200, payload)
+            sendJson(out, 200, payload, corsOrigin)
             return
         }
 
@@ -983,7 +1435,7 @@ class EmbeddedWebServer(
             val roomName = bodyJson.optString("roomName", "").trim()
 
             if (clientMac.isBlank() && clientBoardId.isBlank() && clientHwId.isBlank()) {
-                sendJson(out, 400, JSONObject().put("error", "Qurilma identifikatori talab qilinadi"))
+                sendJson(out, 400, JSONObject().put("error", "Qurilma identifikatori talab qilinadi"), corsOrigin)
                 return
             }
 
@@ -1063,23 +1515,27 @@ class EmbeddedWebServer(
                 put("registeredRoomName", if (!regName.isNullOrBlank()) regName else JSONObject.NULL)
                 put("command", targetCmd ?: JSONObject.NULL)
             }
-            sendJson(out, 200, responseJson)
+            sendJson(out, 200, responseJson, corsOrigin)
             return
         }
 
         if (method == "POST" && pathname == "/api/board/ack") {
-            sendJson(out, 200, JSONObject().put("status", "acknowledged").put("commandId", bodyJson.opt("commandId") ?: JSONObject.NULL))
+            sendJson(out, 200, JSONObject().put("status", "acknowledged").put("commandId", bodyJson.opt("commandId") ?: JSONObject.NULL), corsOrigin)
             return
         }
 
         if (method == "POST" && pathname == "/api/board/unlock") {
+            val actor = authenticateApiAccess(headers, out, corsOrigin) ?: return
             val target = bodyJson.optString("targetRoomId", "").trim().uppercase(Locale.US)
             if (target.isBlank() || target == "ALL") {
-                sendJson(out, 400, JSONObject().put("error", "Aniq targetRoomId kōrsatilişi şart"))
+                sendJson(out, 400, JSONObject().put("error", "Aniq targetRoomId kōrsatilişi şart"), corsOrigin)
                 return
             }
             val duration = bodyJson.optInt("durationMinutes", 45).coerceIn(5, 180)
             val teacher = bodyJson.optString("teacherName", "").ifBlank { "Mas’ul Ōqituvçi" }
+            if (bridge != null && matchesThisDevice(target, bridge.getThisBoardStatus())) {
+                bridge.unlockThisBoard(teacher, duration)
+            }
             enqueueCommandForTarget(target, JSONObject().apply {
                 put("type", "UNLOCK")
                 put("teacherName", teacher)
@@ -1087,31 +1543,36 @@ class EmbeddedWebServer(
                 put("targetRoomId", target)
             })
             synchronized(dbLock) {
-                logAccessLocked(0L, teacher, "API", "Doska oçildi: $target ($duration daqiqa)")
+                logAccessLocked(actor.id, teacher, "API", "Doska oçildi: $target ($duration daqiqa)")
             }
-            sendJson(out, 200, JSONObject().put("status", "enqueued").put("targetRoomId", target).put("durationMinutes", duration))
+            sendJson(out, 200, JSONObject().put("status", "enqueued").put("targetRoomId", target).put("durationMinutes", duration), corsOrigin)
             return
         }
 
         if (method == "POST" && pathname == "/api/board/lock") {
+            val actor = authenticateApiAccess(headers, out, corsOrigin) ?: return
             val target = bodyJson.optString("targetRoomId", "").trim().uppercase(Locale.US)
             if (target.isBlank() || target == "ALL") {
-                sendJson(out, 400, JSONObject().put("error", "Aniq targetRoomId kōrsatilişi şart"))
+                sendJson(out, 400, JSONObject().put("error", "Aniq targetRoomId kōrsatilişi şart"), corsOrigin)
                 return
+            }
+            val reason = bodyJson.optString("reason", "Admin tomonidan qulflandi")
+            if (bridge != null && matchesThisDevice(target, bridge.getThisBoardStatus())) {
+                bridge.lockThisBoard(reason)
             }
             enqueueCommandForTarget(target, JSONObject().apply {
                 put("type", "LOCK")
                 put("targetRoomId", target)
-                put("reason", bodyJson.optString("reason", "Admin tomonidan qulflandi"))
+                put("reason", reason)
             })
             synchronized(dbLock) {
-                logAccessLocked(0L, "Admin", "API", "Doska qulflandi: $target")
+                logAccessLocked(actor.id, actor.name, "API", "Doska qulflandi: $target")
             }
-            sendJson(out, 200, JSONObject().put("status", "enqueued").put("targetRoomId", target))
+            sendJson(out, 200, JSONObject().put("status", "enqueued").put("targetRoomId", target), corsOrigin)
             return
         }
 
-        sendJson(out, 404, JSONObject().put("error", "Manzil topilmadi"))
+        sendJson(out, 404, JSONObject().put("error", "Manzil topilmadi"), corsOrigin)
     }
 
     private fun resolveBoardKey(mac: String, boardId: String, hardwareId: String, ip: String): String {
@@ -1206,8 +1667,11 @@ class EmbeddedWebServer(
             })
         }
 
+        val defaultApiKey = generateApiKeyToken()
+
         val defaultDb = JSONObject().apply {
             put("sessionSecret", defaultSecret)
+            put("apiKey", defaultApiKey)
             put("superAdmin", JSONObject().apply {
                 put("id", 1L)
                 put("username", "admin")
@@ -1229,6 +1693,10 @@ class EmbeddedWebServer(
                     parsed.put("sessionSecret", defaultSecret)
                     migrated = true
                 }
+                if (!parsed.has("apiKey") || parsed.optString("apiKey").isBlank()) {
+                    parsed.put("apiKey", defaultApiKey)
+                    migrated = true
+                }
                 if (!parsed.has("superAdmin") || parsed.optJSONObject("superAdmin")?.optString("passwordHash").isNullOrBlank()) {
                     parsed.put("superAdmin", defaultDb.getJSONObject("superAdmin"))
                     migrated = true
@@ -1246,7 +1714,7 @@ class EmbeddedWebServer(
                 }
                 return parsed
             } catch (e: Exception) {
-                Log.w(tag, "Baza faylini o'qishda xatolik, yangi yaratiladi: ${e.message}")
+                Log.w(tag, "Baza faylini ōqişda xatolik, yangi yaratiladi: ${e.message}")
             }
         }
 
@@ -1508,23 +1976,216 @@ class EmbeddedWebServer(
         return sdf.format(Date())
     }
 
-    private fun sendJson(out: OutputStream, statusCode: Int, json: JSONObject) {
+    private fun generateApiKeyToken(): String {
+        val bytes = ByteArray(24).also { random.nextBytes(it) }
+        return "sb_live_" + bytes.joinToString("") { "%02x".format(it) }
+    }
+
+    private fun parseQueryParams(queryString: String): Map<String, String> {
+        if (queryString.isBlank()) return emptyMap()
+        val map = LinkedHashMap<String, String>()
+        queryString.split("&").forEach { pair ->
+            val eq = pair.indexOf('=')
+            if (eq > 0) {
+                val k = decodeSegment(pair.substring(0, eq))
+                val v = decodeSegment(pair.substring(eq + 1))
+                map[k] = v
+            }
+        }
+        return map
+    }
+
+    private fun resolveCorsOrigin(pathname: String, headers: Map<String, String>): String? {
+        val isPublicRoute = pathname == "/" ||
+            pathname == "/webapp" ||
+            pathname == "/index.html" ||
+            pathname == "/health" ||
+            pathname == "/api/status" ||
+            pathname == "/api/board/poll" ||
+            pathname == "/api/board/ack"
+        if (isPublicRoute) return "*"
+        val origin = headers["origin"]?.trim().orEmpty()
+        if (origin.isBlank()) return null
+        val host = headers["host"]?.trim().orEmpty()
+        return try {
+            val originHost = URL(origin).let { u ->
+                if (u.port > 0) "${u.host}:${u.port}" else u.host
+            }
+            if (originHost.equals(host, ignoreCase = true) ||
+                originHost.startsWith("localhost") ||
+                originHost.startsWith("127.0.0.1")
+            ) {
+                origin
+            } else {
+                null
+            }
+        } catch (_: Exception) {
+            null
+        }
+    }
+
+    private fun authenticateApiAccess(
+        headers: Map<String, String>,
+        out: OutputStream,
+        corsOrigin: String?
+    ): AuthUser? {
+        val xApiKey = headers["x-api-key"]?.trim().orEmpty()
+        val authHeader = headers["authorization"]?.trim().orEmpty()
+        val bearer = if (authHeader.startsWith("Bearer ", ignoreCase = true)) {
+            authHeader.substring(7).trim()
+        } else {
+            ""
+        }
+
+        if (bearer.isNotBlank()) {
+            verifySessionToken(bearer)?.let { return it }
+        }
+
+        val candidateKey = xApiKey.ifBlank { bearer }
+        if (candidateKey.isNotBlank()) {
+            val bridgeValid = bridge?.validateApiKey(candidateKey) ?: false
+            val localDbKey = synchronized(dbLock) { db.optString("apiKey", "") }
+            val localValid = localDbKey.isNotBlank() && MessageDigest.isEqual(
+                candidateKey.toByteArray(Charsets.UTF_8),
+                localDbKey.toByteArray(Charsets.UTF_8)
+            )
+            if (bridgeValid || localValid) {
+                return AuthUser(id = 0L, username = "api_client", name = "API Tizimi", role = "API")
+            }
+        }
+
+        sendJson(
+            out,
+            401,
+            JSONObject().put("error", "Yaroqli API kalit (X-API-Key) yoki sessiya tokeni talab qilinadi"),
+            corsOrigin
+        )
+        return null
+    }
+
+    private fun matchesThisDevice(target: String, boardStatus: JSONObject): Boolean {
+        val clean = target.trim().uppercase(Locale.US)
+        if (clean.isBlank()) return false
+        val cleanNoColon = clean.replace(":", "")
+        val boardId = boardStatus.optString("boardId", "").uppercase(Locale.US)
+        val mac = boardStatus.optString("macAddress", "").uppercase(Locale.US)
+        val androidId = boardStatus.optString("androidId", "").uppercase(Locale.US)
+        val roomName = boardStatus.optString("roomName", "").trim().uppercase(Locale.US)
+        return clean == boardId ||
+            clean == mac ||
+            clean == androidId ||
+            (roomName.isNotBlank() && clean == roomName) ||
+            (mac.isNotBlank() && cleanNoColon == mac.replace(":", ""))
+    }
+
+    private fun buildV1StatusPayload(): JSONObject {
+        val lanArr = JSONArray()
+        getLocalWifiUrls(port).forEach { lanArr.put(it) }
+        val appData = bridge?.getAppDataSnapshot()
+        val roomsCount = appData?.optJSONArray("rooms")?.length()
+            ?: synchronized(dbLock) { db.optJSONArray("rooms")?.length() ?: 0 }
+        val teachersCount = appData?.optJSONArray("teachers")?.length()
+            ?: synchronized(dbLock) { db.optJSONArray("teachers")?.length() ?: 0 }
+        val itAdminsCount = appData?.optJSONArray("itAdmins")?.length()
+            ?: synchronized(dbLock) { db.optJSONArray("itAdmins")?.length() ?: 0 }
+
+        return JSONObject().apply {
+            put("status", "ok")
+            put("service", "SmartBoard 86 API")
+            put("version", "v1")
+            put("serverTime", getFormattedTime())
+            put("port", port)
+            put("lanUrls", lanArr)
+            put("thisBoard", bridge?.getThisBoardStatus() ?: JSONObject.NULL)
+            put("roomsCount", roomsCount)
+            put("teachersCount", teachersCount)
+            put("itAdminsCount", itAdminsCount)
+            put("connectedBoardsCount", connectedBoards.size)
+        }
+    }
+
+    private fun buildV1DataPayload(logLimit: Int): JSONObject {
+        val now = System.currentTimeMillis()
+        val boardsArr = JSONArray()
+        for ((key, b) in connectedBoards.entries) {
+            boardsArr.put(b.toJson(key, now))
+        }
+
+        val bridgeSnap = bridge?.getAppDataSnapshot()
+        val roomsOut = JSONArray()
+        val teachersOut = JSONArray()
+        val itAdminsOut = JSONArray()
+        val logsOut = JSONArray()
+
+        if (bridgeSnap != null) {
+            val rArr = bridgeSnap.optJSONArray("rooms") ?: JSONArray()
+            for (i in 0 until rArr.length()) roomsOut.put(rArr.optJSONObject(i))
+            val tArr = bridgeSnap.optJSONArray("teachers") ?: JSONArray()
+            for (i in 0 until tArr.length()) teachersOut.put(tArr.optJSONObject(i))
+            val aArr = bridgeSnap.optJSONArray("itAdmins") ?: JSONArray()
+            for (i in 0 until aArr.length()) itAdminsOut.put(aArr.optJSONObject(i))
+            val lArr = bridgeSnap.optJSONArray("logs") ?: JSONArray()
+            for (i in 0 until minOf(lArr.length(), logLimit)) logsOut.put(lArr.optJSONObject(i))
+        } else {
+            synchronized(dbLock) {
+                val rArr = db.optJSONArray("rooms") ?: JSONArray()
+                for (i in 0 until rArr.length()) roomsOut.put(rArr.optJSONObject(i))
+                val tArr = db.optJSONArray("teachers") ?: JSONArray()
+                for (i in 0 until tArr.length()) {
+                    val t = tArr.optJSONObject(i) ?: continue
+                    teachersOut.put(JSONObject().apply {
+                        put("id", t.optLong("id", 0L))
+                        put("username", t.optString("username", ""))
+                        put("name", t.optString("name", ""))
+                        put("addedAt", t.optString("addedAt", ""))
+                    })
+                }
+                val aArr = db.optJSONArray("itAdmins") ?: JSONArray()
+                for (i in 0 until aArr.length()) {
+                    val a = aArr.optJSONObject(i) ?: continue
+                    itAdminsOut.put(JSONObject().apply {
+                        put("id", a.optLong("id", 0L))
+                        put("username", a.optString("username", ""))
+                        put("name", a.optString("name", ""))
+                        put("addedAt", a.optString("addedAt", ""))
+                    })
+                }
+                val lArr = db.optJSONArray("logs") ?: JSONArray()
+                for (i in 0 until minOf(lArr.length(), logLimit)) logsOut.put(lArr.optJSONObject(i))
+            }
+        }
+
+        return JSONObject().apply {
+            put("status", "ok")
+            put("serverTime", getFormattedTime())
+            put("thisBoard", bridge?.getThisBoardStatus() ?: JSONObject.NULL)
+            put("rooms", roomsOut)
+            put("boards", boardsArr)
+            put("teachers", teachersOut)
+            put("itAdmins", itAdminsOut)
+            put("logs", logsOut)
+        }
+    }
+
+    private fun sendJson(out: OutputStream, statusCode: Int, json: JSONObject, corsOrigin: String? = null) {
         val bytes = json.toString().toByteArray(Charsets.UTF_8)
-        sendBytes(out, statusCode, bytes, "application/json; charset=utf-8", false)
+        sendBytes(out, statusCode, bytes, "application/json; charset=utf-8", false, corsOrigin)
     }
 
-    private fun sendText(out: OutputStream, statusCode: Int, text: String) {
+    private fun sendText(out: OutputStream, statusCode: Int, text: String, corsOrigin: String? = null) {
         val bytes = text.toByteArray(Charsets.UTF_8)
-        sendBytes(out, statusCode, bytes, "text/plain; charset=utf-8", false)
+        sendBytes(out, statusCode, bytes, "text/plain; charset=utf-8", false, corsOrigin)
     }
 
-    private fun sendEmpty(out: OutputStream, statusCode: Int) {
+    private fun sendEmpty(out: OutputStream, statusCode: Int, corsOrigin: String? = null) {
         val statusText = statusReason(statusCode)
         val headers = buildString {
             append("HTTP/1.1 $statusCode $statusText\r\n")
-            append("Access-Control-Allow-Origin: *\r\n")
-            append("Access-Control-Allow-Methods: GET, POST, PUT, DELETE, OPTIONS\r\n")
-            append("Access-Control-Allow-Headers: Content-Type, Authorization\r\n")
+            if (!corsOrigin.isNullOrBlank()) {
+                append("Access-Control-Allow-Origin: $corsOrigin\r\n")
+                append("Access-Control-Allow-Methods: GET, POST, PUT, DELETE, OPTIONS\r\n")
+                append("Access-Control-Allow-Headers: Content-Type, Authorization, X-API-Key\r\n")
+            }
             append("Content-Length: 0\r\n")
             append("Connection: close\r\n\r\n")
         }
@@ -1537,16 +2198,19 @@ class EmbeddedWebServer(
         statusCode: Int,
         body: ByteArray,
         contentType: String,
-        headersOnly: Boolean
+        headersOnly: Boolean,
+        corsOrigin: String? = null
     ) {
         val statusText = statusReason(statusCode)
         val headers = buildString {
             append("HTTP/1.1 $statusCode $statusText\r\n")
             append("Content-Type: $contentType\r\n")
             append("Content-Length: ${body.size}\r\n")
-            append("Access-Control-Allow-Origin: *\r\n")
-            append("Access-Control-Allow-Methods: GET, POST, PUT, DELETE, OPTIONS\r\n")
-            append("Access-Control-Allow-Headers: Content-Type, Authorization\r\n")
+            if (!corsOrigin.isNullOrBlank()) {
+                append("Access-Control-Allow-Origin: $corsOrigin\r\n")
+                append("Access-Control-Allow-Methods: GET, POST, PUT, DELETE, OPTIONS\r\n")
+                append("Access-Control-Allow-Headers: Content-Type, Authorization, X-API-Key\r\n")
+            }
             append("Cache-Control: no-store\r\n")
             append("Connection: close\r\n\r\n")
         }
@@ -1564,7 +2228,16 @@ class EmbeddedWebServer(
         401 -> "Unauthorized"
         403 -> "Forbidden"
         404 -> "Not Found"
+        405 -> "Method Not Allowed"
         else -> "Internal Server Error"
+    }
+
+    private object LessonSessionManagerInvokeHelper {
+        fun notifyDataChanged() {
+            try {
+                com.example.model.LessonSessionManager.onDataChangedFromApi?.invoke()
+            } catch (_: Exception) {}
+        }
     }
 
     companion object {

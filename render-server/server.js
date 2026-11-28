@@ -1,4 +1,5 @@
 require('dotenv').config();
+const crypto = require('crypto');
 const express = require('express');
 const cors = require('cors');
 const TelegramBot = require('node-telegram-bot-api');
@@ -8,6 +9,7 @@ const path = require('path');
 const PORT = process.env.PORT || 3000;
 const BOT_TOKEN = (process.env.TELEGRAM_BOT_TOKEN || '').trim();
 const SUPER_ADMIN_ID = parseInt(process.env.SUPER_ADMIN_ID || '8453381252', 10);
+const ENV_EXTERNAL_API_KEY = (process.env.EXTERNAL_API_KEY || '').trim();
 
 const DB_FILE = path.join(__dirname, 'data', 'smartboard_db.json');
 const ONLINE_TIMEOUT_MS = 15000;
@@ -96,7 +98,8 @@ function loadDatabase() {
     itAdmins: defaultItAdmins,
     teachers: [],
     rooms: [],
-    logs: []
+    logs: [],
+    apiKeys: []
   };
 
   try {
@@ -128,6 +131,7 @@ function loadDatabase() {
         ...parsed,
         deployEpoch: parsed.deployEpoch || defaultData.deployEpoch,
         itAdmins: mergedItAdmins,
+        apiKeys: Array.isArray(parsed.apiKeys) ? parsed.apiKeys : [],
         superAdminId: SUPER_ADMIN_ID
       };
       saveDatabase(finalData);
@@ -422,11 +426,122 @@ function trackActiveLesson(target, chatId, teacherName, roomTitle) {
 }
 
 // ==========================================
-// EXPRESS SERVER SOZLAMALARI
+// EXPRESS SERVER SOZLAMALARI VA API XAVFSIZLIGI
 // ==========================================
 const app = express();
-app.use(cors());
-app.use(express.json());
+const publicCors = cors();
+app.use(express.json({ limit: '512kb' }));
+
+function hashApiKey(rawKey) {
+  return crypto.createHash('sha256').update(String(rawKey || ''), 'utf8').digest('hex');
+}
+
+function timingSafeSecretEqual(a, b) {
+  const hashA = crypto.createHash('sha256').update(String(a || ''), 'utf8').digest();
+  const hashB = crypto.createHash('sha256').update(String(b || ''), 'utf8').digest();
+  return crypto.timingSafeEqual(hashA, hashB);
+}
+
+function createApiKeyRecord(name, createdBy) {
+  const rawKey = `sb_live_${crypto.randomBytes(24).toString('hex')}`;
+  const record = {
+    id: `key_${Date.now()}_${crypto.randomBytes(3).toString('hex')}`,
+    name: String(name || 'Taşqi API Kalit').trim().slice(0, 60),
+    prefix: `${rawKey.slice(0, 12)}...`,
+    keyHash: hashApiKey(rawKey),
+    createdAt: getFormattedTime(),
+    createdBy: String(createdBy || 'Admin'),
+    lastUsedAt: ''
+  };
+  if (!Array.isArray(db.apiKeys)) db.apiKeys = [];
+  db.apiKeys.unshift(record);
+  saveDatabase(db);
+  return { rawKey, record };
+}
+
+function extractApiKeyFromRequest(req) {
+  const xKey = String(req.get('X-API-Key') || '').trim();
+  if (xKey) return xKey;
+  const auth = String(req.get('Authorization') || '').trim();
+  if (auth.toLowerCase().startsWith('bearer ')) {
+    return auth.slice(7).trim();
+  }
+  return '';
+}
+
+function requireApiKey(req, res, next) {
+  const candidate = extractApiKeyFromRequest(req);
+  if (!candidate) {
+    return res.status(401).json({ error: 'Yaroqli API kalit (X-API-Key) talab qilinadi' });
+  }
+
+  if (ENV_EXTERNAL_API_KEY && timingSafeSecretEqual(candidate, ENV_EXTERNAL_API_KEY)) {
+    req.apiActor = { id: 0, name: 'Environment API', role: 'API' };
+    return next();
+  }
+
+  const candidateHash = hashApiKey(candidate);
+  const keys = Array.isArray(db.apiKeys) ? db.apiKeys : [];
+  for (const k of keys) {
+    if (k && k.keyHash && timingSafeSecretEqual(candidateHash, k.keyHash)) {
+      k.lastUsedAt = getFormattedTime();
+      saveDatabase(db);
+      req.apiActor = { id: 0, name: k.name || 'API Tizimi', role: 'API' };
+      return next();
+    }
+  }
+
+  return res.status(401).json({ error: 'API kalit notōḡri yoki bekor qilingan' });
+}
+
+function sanitizeRoomsList() {
+  return (db.rooms || []).map((r) => ({
+    id: r.id,
+    name: r.name,
+    addedBy: r.addedBy || '',
+    addedAt: r.addedAt || ''
+  }));
+}
+
+function sanitizeTeachersList() {
+  return (db.teachers || []).map((t) => ({
+    id: Number(t.id),
+    name: t.name || '',
+    addedAt: t.addedAt || ''
+  }));
+}
+
+function sanitizeItAdminsList() {
+  return (db.itAdmins || []).map((a) => ({
+    id: Number(a.id),
+    name: a.name || '',
+    addedAt: a.addedAt || ''
+  }));
+}
+
+function buildConnectedBoardsSnapshot() {
+  const now = Date.now();
+  const list = [];
+  for (const [key, b] of connectedBoards.entries()) {
+    list.push({
+      key,
+      mac: b.mac,
+      boardId: b.boardId,
+      hardwareId: b.hardwareId,
+      roomId: b.roomId,
+      roomName: b.roomName,
+      isLocked: Boolean(b.isLocked),
+      secondsRemaining: Number(b.secondsRemaining) || 0,
+      teacherName: b.teacherName || '',
+      appVersion: b.appVersion || '1.0',
+      lastSeen: b.lastSeen,
+      ip: b.ip || '',
+      isRegistered: Boolean(b.isRegistered),
+      isOnline: isBoardOnline(b, now)
+    });
+  }
+  return list;
+}
 
 let bot = null;
 let is401Reported = false;
@@ -462,7 +577,7 @@ function notifyAdminsNewBoard(boardKey, ipAddress, details = {}, force = false) 
   }
 }
 
-app.get('/', (req, res) => {
+app.get('/', publicCors, (req, res) => {
   const now = Date.now();
   let onlineBoardsCount = 0;
   for (const b of connectedBoards.values()) {
@@ -477,29 +592,256 @@ app.get('/', (req, res) => {
     botUsername: botUsername || '',
     activeBoardsCount: connectedBoards.size,
     onlineBoardsCount,
-    roomsCount: db.rooms.length
+    roomsCount: db.rooms.length,
+    apiVersion: 'v1'
   });
 });
 
-app.get('/health', (req, res) => {
+app.get('/health', publicCors, (req, res) => {
   res.status(200).send('OK');
 });
 
-app.get('/api/board/list', (req, res) => {
+// ==========================================
+// TAŞQI REST API v1 (/api/v1/*)
+// ==========================================
+app.get('/api/v1/status', requireApiKey, (req, res) => {
   const now = Date.now();
-  const list = [];
-  for (const [key, b] of connectedBoards.entries()) {
-    list.push({
-      key,
-      ...b,
-      isOnline: isBoardOnline(b, now)
-    });
+  let onlineBoardsCount = 0;
+  for (const b of connectedBoards.values()) {
+    if (isBoardOnline(b, now)) onlineBoardsCount++;
   }
-  res.json({ boards: list, rooms: db.rooms });
+  res.json({
+    status: 'ok',
+    service: 'SmartBoard 86 Cloud API',
+    version: 'v1',
+    serverTime: getFormattedTime(),
+    botConnected: Boolean(bot && !is401Reported),
+    connectedBoardsCount: connectedBoards.size,
+    onlineBoardsCount,
+    roomsCount: db.rooms.length,
+    teachersCount: db.teachers.length,
+    itAdminsCount: db.itAdmins.length
+  });
+});
+
+app.get('/api/v1/info', requireApiKey, (req, res) => {
+  const now = Date.now();
+  let onlineBoardsCount = 0;
+  for (const b of connectedBoards.values()) {
+    if (isBoardOnline(b, now)) onlineBoardsCount++;
+  }
+  res.json({
+    status: 'ok',
+    service: 'SmartBoard 86 Cloud API',
+    version: 'v1',
+    serverTime: getFormattedTime(),
+    botConnected: Boolean(bot && !is401Reported),
+    connectedBoardsCount: connectedBoards.size,
+    onlineBoardsCount,
+    roomsCount: db.rooms.length,
+    teachersCount: db.teachers.length,
+    itAdminsCount: db.itAdmins.length
+  });
+});
+
+app.get('/api/v1/data', requireApiKey, (req, res) => {
+  const limit = Math.min(500, Math.max(1, parseInt(req.query.limit, 10) || 100));
+  res.json({
+    status: 'ok',
+    serverTime: getFormattedTime(),
+    rooms: sanitizeRoomsList(),
+    boards: buildConnectedBoardsSnapshot(),
+    teachers: sanitizeTeachersList(),
+    itAdmins: sanitizeItAdminsList(),
+    logs: (db.logs || []).slice(0, limit)
+  });
+});
+
+app.get('/api/v1/boards', requireApiKey, (req, res) => {
+  res.json({
+    status: 'ok',
+    serverTime: getFormattedTime(),
+    boards: buildConnectedBoardsSnapshot(),
+    rooms: sanitizeRoomsList()
+  });
+});
+
+app.get('/api/v1/board', requireApiKey, (req, res) => {
+  const target = normalizeId(req.query.targetRoomId || '');
+  const boards = buildConnectedBoardsSnapshot();
+  const matched = target
+    ? boards.find(
+        (b) =>
+          normalizeId(b.key) === target ||
+          normalizeId(b.roomId) === target ||
+          normalizeId(b.mac) === target ||
+          normalizeId(b.boardId) === target ||
+          normalizeId(b.roomName) === target
+      ) || null
+    : boards[0] || null;
+  res.json({
+    status: 'ok',
+    board: matched,
+    boardsCount: boards.length
+  });
+});
+
+app.post('/api/v1/board/unlock', requireApiKey, (req, res) => {
+  const { targetRoomId, teacherName, durationMinutes } = req.body || {};
+  const target = normalizeId(targetRoomId || 'ALL') || 'ALL';
+  const duration = Math.min(240, Math.max(1, parseInt(durationMinutes, 10) || 45));
+  const actor = req.apiActor || { id: 0, name: 'API Tizimi', role: 'API' };
+  const teacher = String(teacherName || '').trim().slice(0, 80) || actor.name || 'Mas’ul Ōqituvçi';
+
+  enqueueCommandForTarget(target, {
+    type: 'UNLOCK',
+    teacherName: teacher,
+    durationMinutes: duration,
+    targetRoomId: target
+  });
+
+  logAccess(actor.id, teacher, 'API', `API orqali doska oçildi: ${target} (${duration} daqiqa)`);
+  res.json({
+    status: 'enqueued',
+    action: 'unlock',
+    targetRoomId: target,
+    teacherName: teacher,
+    durationMinutes: duration,
+    serverTime: getFormattedTime()
+  });
+});
+
+app.post('/api/v1/board/lock', requireApiKey, (req, res) => {
+  const { targetRoomId, reason } = req.body || {};
+  const target = normalizeId(targetRoomId || 'ALL') || 'ALL';
+  const cleanReason = String(reason || '').trim().slice(0, 120) || 'API orqali qulflandi';
+  const actor = req.apiActor || { id: 0, name: 'API Tizimi', role: 'API' };
+
+  enqueueCommandForTarget(target, {
+    type: 'LOCK',
+    targetRoomId: target,
+    reason: cleanReason
+  });
+
+  activeLessons.delete(target);
+  logAccess(actor.id, actor.name, 'API', `API orqali doska qulflandi: ${target}`);
+  res.json({
+    status: 'enqueued',
+    action: 'lock',
+    targetRoomId: target,
+    reason: cleanReason,
+    serverTime: getFormattedTime()
+  });
+});
+
+app.post('/api/v1/board/extend', requireApiKey, (req, res) => {
+  const { targetRoomId, minutes } = req.body || {};
+  const target = normalizeId(targetRoomId || 'ALL') || 'ALL';
+  const addMinutes = Math.min(120, Math.max(1, parseInt(minutes, 10) || 10));
+  const actor = req.apiActor || { id: 0, name: 'API Tizimi', role: 'API' };
+
+  enqueueCommandForTarget(target, {
+    type: 'EXTEND',
+    minutes: addMinutes,
+    targetRoomId: target
+  });
+
+  logAccess(actor.id, actor.name, 'API', `API orqali +${addMinutes} daqiqa qōşildi: ${target}`);
+  res.json({
+    status: 'enqueued',
+    action: 'extend',
+    targetRoomId: target,
+    minutes: addMinutes,
+    serverTime: getFormattedTime()
+  });
+});
+
+app.get('/api/v1/rooms', requireApiKey, (req, res) => {
+  res.json({ status: 'ok', rooms: sanitizeRoomsList() });
+});
+
+app.post('/api/v1/rooms', requireApiKey, (req, res) => {
+  const roomId = normalizeId((req.body || {}).id);
+  const roomName = String((req.body || {}).name || '').trim().slice(0, 80);
+  if (!isValidDeviceIdInput(roomId) || roomName.length < 2) {
+    return res.status(400).json({ error: 'Qurilma ID (4-40 belgi) va xona nomi (kamida 2 belgi) talab qilinadi' });
+  }
+  const actor = req.apiActor || { id: 0, name: 'API Tizimi', role: 'API' };
+  upsertRoom(roomId, roomName, actor.name);
+  logAccess(actor.id, actor.name, 'API', `API orqali xona saqlandi: ${roomName} (${roomId})`);
+  res.json({ status: 'ok', id: roomId, name: roomName });
+});
+
+app.delete('/api/v1/rooms/:id', requireApiKey, (req, res) => {
+  const targetId = normalizeId(req.params.id);
+  if (!targetId) {
+    return res.status(400).json({ error: 'Xona ID kōrsatilmagan' });
+  }
+  const index = db.rooms.findIndex(
+    (r) =>
+      normalizeId(r.id) === targetId ||
+      (stripColons(targetId).length >= 6 && stripColons(r.id) === stripColons(targetId))
+  );
+  if (index === -1) {
+    return res.status(404).json({ error: 'Xona topilmadi' });
+  }
+  const removed = db.rooms.splice(index, 1)[0];
+  saveDatabase(db);
+  enqueueCommandForTarget(removed.id, { type: 'UNREGISTER', targetRoomId: removed.id });
+  const actor = req.apiActor || { id: 0, name: 'API Tizimi', role: 'API' };
+  logAccess(actor.id, actor.name, 'API', `API orqali xona ōçirildi: ${removed.name} (${removed.id})`);
+  res.json({ status: 'ok', deletedId: removed.id });
+});
+
+app.get('/api/v1/teachers', requireApiKey, (req, res) => {
+  res.json({ status: 'ok', teachers: sanitizeTeachersList() });
+});
+
+app.post('/api/v1/teachers', requireApiKey, (req, res) => {
+  const teacherId = parseInt((req.body || {}).id, 10);
+  const teacherName = String((req.body || {}).name || '').trim().slice(0, 80);
+  if (!teacherId || teacherId <= 0 || !teacherName) {
+    return res.status(400).json({ error: 'Ōqituvçi Telegram ID (musbat son) va ismi kiritilişi kerak' });
+  }
+  const existing = db.teachers.find((t) => Number(t.id) === teacherId);
+  if (existing) {
+    existing.name = teacherName;
+  } else {
+    db.teachers.push({ id: teacherId, name: teacherName, addedAt: getFormattedTime() });
+  }
+  saveDatabase(db);
+  const actor = req.apiActor || { id: 0, name: 'API Tizimi', role: 'API' };
+  logAccess(actor.id, actor.name, 'API', `API orqali ōqituvçi qōşildi: ${teacherName} (${teacherId})`);
+  res.json({ status: 'ok', id: teacherId, name: teacherName });
+});
+
+app.delete('/api/v1/teachers/:id', requireApiKey, (req, res) => {
+  const targetId = parseInt(req.params.id, 10);
+  if (!targetId || targetId <= 0) {
+    return res.status(400).json({ error: 'Notōḡri ōqituvçi ID' });
+  }
+  const index = db.teachers.findIndex((t) => Number(t.id) === targetId);
+  if (index === -1) {
+    return res.status(404).json({ error: 'Ōqituvçi topilmadi' });
+  }
+  const removed = db.teachers.splice(index, 1)[0];
+  saveDatabase(db);
+  const actor = req.apiActor || { id: 0, name: 'API Tizimi', role: 'API' };
+  logAccess(actor.id, actor.name, 'API', `API orqali ōqituvçi ōçirildi: ${removed.name} (${targetId})`);
+  res.json({ status: 'ok', deletedId: targetId });
+});
+
+app.get('/api/v1/logs', requireApiKey, (req, res) => {
+  const limit = Math.min(500, Math.max(1, parseInt(req.query.limit, 10) || 50));
+  res.json({ status: 'ok', logs: (db.logs || []).slice(0, limit) });
+});
+
+app.get('/api/board/list', requireApiKey, (req, res) => {
+  res.json({ boards: buildConnectedBoardsSnapshot(), rooms: sanitizeRoomsList() });
 });
 
 // APK har 1.5 soniyada polling yuboradi
-app.post('/api/board/poll', (req, res) => {
+app.post('/api/board/poll', publicCors, (req, res) => {
   const { mac, boardId, hardwareId, roomName, isLocked, secondsRemaining, teacherName, appVersion } = req.body || {};
   if (!mac && !boardId && !hardwareId) {
     return res.status(400).json({ error: 'Qurilma identifikatori talab qilinadi' });
@@ -570,7 +912,7 @@ app.post('/api/board/poll', (req, res) => {
 });
 
 // Doska ekranidagi "Botga sōrov yuboriş" tugmasi bosilganda
-app.post('/api/board/request-registration', (req, res) => {
+app.post('/api/board/request-registration', publicCors, (req, res) => {
   const { mac, boardId, hardwareId } = req.body || {};
   if (!mac && !boardId && !hardwareId) {
     return res.status(400).json({ error: 'Qurilma identifikatori talab qilinadi' });
@@ -610,7 +952,7 @@ app.post('/api/board/request-registration', (req, res) => {
 });
 
 // Doska ekranining ōzidan xona nomi kiritilganda serverga saqlaş
-app.post('/api/board/register', (req, res) => {
+app.post('/api/board/register', publicCors, (req, res) => {
   const { mac, boardId, hardwareId, roomName } = req.body || {};
   const cleanRoomName = String(roomName || '').trim();
   if (cleanRoomName.length < 2) {
@@ -644,7 +986,7 @@ app.post('/api/board/register', (req, res) => {
 });
 
 // 45 daqiqalik dars vaqti tugaganda doska serverga xabar beradi
-app.post('/api/board/lesson-expired', (req, res) => {
+app.post('/api/board/lesson-expired', publicCors, (req, res) => {
   const { mac, boardId, hardwareId, roomName, teacherName } = req.body || {};
   const clientMac = normalizeId(mac);
   const clientBoardId = normalizeId(boardId);
@@ -691,16 +1033,17 @@ app.post('/api/board/lesson-expired', (req, res) => {
   res.json({ status: 'ok' });
 });
 
-app.post('/api/board/ack', (req, res) => {
+app.post('/api/board/ack', publicCors, (req, res) => {
   const { commandId } = req.body || {};
   res.json({ status: 'acknowledged', commandId });
 });
 
-app.post('/api/board/unlock', (req, res) => {
+app.post('/api/board/unlock', requireApiKey, (req, res) => {
   const { targetRoomId, teacherName, durationMinutes } = req.body || {};
-  const target = targetRoomId || 'ALL';
-  const duration = Number(durationMinutes) || 45;
-  const teacher = teacherName || 'Mas’ul Ōqituvçi';
+  const target = normalizeId(targetRoomId || 'ALL') || 'ALL';
+  const duration = Math.min(240, Math.max(1, parseInt(durationMinutes, 10) || 45));
+  const actor = req.apiActor || { id: 0, name: 'API Tizimi', role: 'API' };
+  const teacher = String(teacherName || '').trim().slice(0, 80) || 'Mas’ul Ōqituvçi';
 
   enqueueCommandForTarget(target, {
     type: 'UNLOCK',
@@ -709,21 +1052,23 @@ app.post('/api/board/unlock', (req, res) => {
     targetRoomId: target
   });
 
-  logAccess(0, teacher, 'API', `Doska oçildi: ${target} (${duration} daqiqa)`);
+  logAccess(actor.id, teacher, 'API', `Doska oçildi: ${target} (${duration} daqiqa)`);
   res.json({ status: 'enqueued', targetRoomId: target, durationMinutes: duration });
 });
 
-app.post('/api/board/lock', (req, res) => {
+app.post('/api/board/lock', requireApiKey, (req, res) => {
   const { targetRoomId, reason } = req.body || {};
-  const target = targetRoomId || 'ALL';
+  const target = normalizeId(targetRoomId || 'ALL') || 'ALL';
+  const cleanReason = String(reason || '').trim().slice(0, 120) || 'Admin tomonidan qulflandi';
+  const actor = req.apiActor || { id: 0, name: 'API Tizimi', role: 'API' };
 
   enqueueCommandForTarget(target, {
     type: 'LOCK',
     targetRoomId: target,
-    reason: reason || 'Admin tomonidan qulflandi'
+    reason: cleanReason
   });
 
-  logAccess(0, 'Admin', 'API', `Doska qulflandi: ${target}`);
+  logAccess(actor.id, actor.name, 'API', `Doska qulflandi: ${target}`);
   res.json({ status: 'enqueued', targetRoomId: target });
 });
 
@@ -754,6 +1099,7 @@ if (BOT_TOKEN && BOT_TOKEN.includes(':') && !BOT_TOKEN.startsWith('YOUR_')) {
         { command: 'teachers', description: 'Ōqituvçilar rōyxati (Admin)' },
         { command: 'admins', description: 'IT Adminlar boşqaruvi (Super Admin)' },
         { command: 'logs', description: 'Kiriş jurnali (Admin)' },
+        { command: 'api', description: 'API kalitlar va hujjat (Admin)' },
         { command: 'cancel', description: 'Joriy amalni bekor qiliş' }
       ])
       .catch(() => {});
@@ -810,6 +1156,7 @@ if (bot) {
     'Ōqituvçilar',
     'Kiriş jurnali',
     'IT Adminlar',
+    'API Tizimi',
     ...LEGACY_MENU_BUTTONS
   ]);
 
@@ -825,7 +1172,9 @@ if (bot) {
     }
 
     if (role === 'SUPER_ADMIN') {
-      keyboard.push([{ text: 'IT Adminlar' }]);
+      keyboard.push([{ text: 'IT Adminlar' }, { text: 'API Tizimi' }]);
+    } else if (role === 'IT_ADMIN') {
+      keyboard.push([{ text: 'API Tizimi' }]);
     }
 
     return {
@@ -1088,6 +1437,47 @@ if (bot) {
 
     msgText += `Buyruq orqali qōşiş:\n<code>/add_admin &lt;Telegram_ID&gt; &lt;Ism&gt;</code>`;
     inline_keyboard.push([{ text: '+ Yangi IT Admin qōşiş', callback_data: 'start_add_admin' }]);
+    inline_keyboard.push([{ text: 'Doskalar rōyxatiga qaytiş', callback_data: 'show_board_list' }]);
+
+    return sendOrEdit(chatId, msgText, { inline_keyboard }, messageId);
+  }
+
+  async function renderApiManagement(chatId, messageId = null) {
+    const keys = Array.isArray(db.apiKeys) ? db.apiKeys : [];
+    const envStatus = ENV_EXTERNAL_API_KEY ? 'Sōzlangan (Environment)' : 'Kiritilmagan';
+    let msgText =
+      `<b>SmartBoard 86 — Taşqi REST API Tizimi</b>\n${DIVIDER}\n` +
+      `Environment API kalit: <b>${envStatus}</b>\n` +
+      `Saqlangan kalitlar: <b>${keys.length} ta</b>\n\n`;
+
+    const inline_keyboard = [];
+    if (keys.length === 0) {
+      msgText += `<i>Hozirça birorta API kalit yaratilmagan.</i>\n\n`;
+    } else {
+      keys.forEach((k, idx) => {
+        msgText +=
+          `${idx + 1}. <b>${escapeHtml(k.name)}</b>\n` +
+          `   Prefiks: <code>${escapeHtml(k.prefix)}</code>\n` +
+          `   Yaratildi: <code>${escapeHtml(k.createdAt)}</code>` +
+          (k.lastUsedAt ? ` | Oxirgi: <code>${escapeHtml(k.lastUsedAt)}</code>` : '') +
+          `\n\n`;
+        inline_keyboard.push([
+          { text: `Bekor qiliş: ${k.prefix}`, callback_data: `del_api_key:${k.id}` }
+        ]);
+      });
+    }
+
+    msgText +=
+      `<b>Asosiy API nuqtalari (X-API-Key):</b>\n` +
+      `<code>GET /api/v1/status</code> — Server holati\n` +
+      `<code>GET /api/v1/data</code> — Doska, xonalar, ōqituvçilar va jurnal\n` +
+      `<code>POST /api/v1/board/unlock</code> — Doskani oçiş\n` +
+      `<code>POST /api/v1/board/lock</code> — Doskani qulflaş\n` +
+      `<code>POST /api/v1/board/extend</code> — +daqiqa qōşiş\n` +
+      `<code>GET/POST/DELETE /api/v1/rooms</code>\n` +
+      `<code>GET/POST/DELETE /api/v1/teachers</code>`;
+
+    inline_keyboard.push([{ text: '+ Yangi API kalit yaratiş', callback_data: 'create_api_key' }]);
     inline_keyboard.push([{ text: 'Doskalar rōyxatiga qaytiş', callback_data: 'show_board_list' }]);
 
     return sendOrEdit(chatId, msgText, { inline_keyboard }, messageId);
@@ -1851,6 +2241,14 @@ if (bot) {
       });
     }
 
+    // 14. Taşqi API Tizimi (Adminlar uçun)
+    if (text === 'API Tizimi' || text.startsWith('/api')) {
+      if (role !== 'SUPER_ADMIN' && role !== 'IT_ADMIN') {
+        return bot.sendMessage(chatId, 'Bu bōlim faqat Super Admin va IT Adminlar uçun.');
+      }
+      return renderApiManagement(chatId);
+    }
+
     // Noma’lum matn bōlsa, asosiy menyuni kōrsatiş
     return bot.sendMessage(
       chatId,
@@ -2140,6 +2538,55 @@ if (bot) {
         logAccess(userId, displayName, role, `IT Admin ōçirildi: ${removed.name} (${targetId})`);
       }
       return renderAdminsManagement(chatId, messageId);
+    }
+
+    // 11. API kalitlari boşqaruvi (Admin)
+    if (data === 'show_api_panel') {
+      if (role !== 'SUPER_ADMIN' && role !== 'IT_ADMIN') {
+        return bot.sendMessage(chatId, 'Bu bōlim faqat Super Admin va IT Adminlar uçun.');
+      }
+      return renderApiManagement(chatId, messageId);
+    }
+
+    if (data === 'create_api_key') {
+      if (role !== 'SUPER_ADMIN' && role !== 'IT_ADMIN') {
+        return bot.sendMessage(chatId, 'Bu amal faqat Super Admin va IT Adminlar uçun.');
+      }
+      const keyNumber = (Array.isArray(db.apiKeys) ? db.apiKeys.length : 0) + 1;
+      const { rawKey, record } = createApiKeyRecord(`Kalit #${keyNumber}`, displayName);
+      logAccess(userId, displayName, role, `Yangi API kalit yaratildi: ${record.prefix}`);
+
+      await bot.sendMessage(
+        chatId,
+        `<b>Yangi API Kalit Yaratildi</b>\n${DIVIDER}\n` +
+          `Nomi: <b>${escapeHtml(record.name)}</b>\n` +
+          `Kalit (nusxalab saqlang, u faqat bir marta kōrsatiladi):\n` +
+          `<code>${escapeHtml(rawKey)}</code>\n\n` +
+          `<b>Sōrov sarlavhasi:</b> <code>X-API-Key: ${escapeHtml(rawKey)}</code>`,
+        {
+          parse_mode: 'HTML',
+          reply_markup: {
+            inline_keyboard: [[{ text: 'API rōyxatiga qaytiş', callback_data: 'show_api_panel' }]]
+          }
+        }
+      );
+      return;
+    }
+
+    if (data.startsWith('del_api_key:')) {
+      if (role !== 'SUPER_ADMIN' && role !== 'IT_ADMIN') {
+        return bot.sendMessage(chatId, 'Bu amal faqat Super Admin va IT Adminlar uçun.');
+      }
+      const keyId = data.replace('del_api_key:', '').trim();
+      if (Array.isArray(db.apiKeys)) {
+        const idx = db.apiKeys.findIndex((k) => k.id === keyId);
+        if (idx !== -1) {
+          const removed = db.apiKeys.splice(idx, 1)[0];
+          saveDatabase(db);
+          logAccess(userId, displayName, role, `API kalit bekor qilindi: ${removed.prefix}`);
+        }
+      }
+      return renderApiManagement(chatId, messageId);
     }
   });
 }

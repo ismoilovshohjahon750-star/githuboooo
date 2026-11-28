@@ -44,6 +44,8 @@ data class SmartBoardUiState(
     val teacherName: String = "",
     val isTimerPaused: Boolean = false,
     val botStatusText: String = "Kutilmoqda",
+    val apiServerStatusText: String = "Ōçirilgan",
+    val localApiUrls: List<String> = emptyList(),
     val config: SmartBoardConfig = SmartBoardConfig(),
     val showAdminPinDialog: Boolean = false,
     val showSettingsDialog: Boolean = false,
@@ -82,6 +84,8 @@ class SmartBoardViewModel(application: Application) : AndroidViewModel(applicati
             accessLogs = accessControl.getAccessLogs(),
             rooms = accessControl.getRooms(),
             botStatusText = LessonSessionManager.botStatusText.value,
+            apiServerStatusText = LessonSessionManager.apiServerStatusText.value,
+            localApiUrls = LessonSessionManager.localApiUrls.value,
             androidId = hardwareId,
             macAddress = deviceMacAddress,
             isBoardRegistered = prefs.isBoardRegistered()
@@ -174,10 +178,28 @@ class SmartBoardViewModel(application: Application) : AndroidViewModel(applicati
             refreshAccessData()
         }
 
-        // Bot holatini kuzatib UI ga uzatish
+        // Bot va API holatini kuzatib UI ga uzatish
         viewModelScope.launch {
             LessonSessionManager.botStatusText.collect { status ->
                 _uiState.value = _uiState.value.copy(botStatusText = status)
+            }
+        }
+        viewModelScope.launch {
+            LessonSessionManager.apiServerStatusText.collect { status ->
+                _uiState.value = _uiState.value.copy(apiServerStatusText = status)
+            }
+        }
+        viewModelScope.launch {
+            LessonSessionManager.localApiUrls.collect { urls ->
+                _uiState.value = _uiState.value.copy(localApiUrls = urls)
+            }
+        }
+
+        LessonSessionManager.onDataChangedFromApi = {
+            viewModelScope.launch(Dispatchers.Main) {
+                val freshConfig = prefs.loadConfig()
+                _uiState.value = _uiState.value.copy(config = freshConfig)
+                refreshAccessData()
             }
         }
 
@@ -445,9 +467,19 @@ class SmartBoardViewModel(application: Application) : AndroidViewModel(applicati
         } else {
             FloatingSessionService.reloadToken(getApplication())
         }
+        LessonSessionManager.onReloadApiServer?.invoke()
         if (resolvedRegistered && finalConfig.connectionMode == SmartBoardConfig.MODE_RENDER_SERVER) {
             LessonSessionManager.onRegisterBoardToServer?.invoke(finalConfig.boardId, finalConfig.roomName)
         }
+    }
+
+    fun regenerateApiKey(): String {
+        val newKey = prefs.regenerateApiKey()
+        val updatedConfig = _uiState.value.config.copy(apiKey = newKey)
+        _uiState.value = _uiState.value.copy(config = updatedConfig)
+        accessControl.logAccess(0L, "Admin Paneli", "API kalit yangilandi")
+        refreshAccessData()
+        return newKey
     }
 
     suspend fun testTelegramToken(token: String): Pair<Boolean, String> = withContext(Dispatchers.IO) {
