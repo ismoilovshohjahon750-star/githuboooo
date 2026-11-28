@@ -93,13 +93,20 @@ class SmartBoardPreferences(context: Context) {
             genId
         }
 
+        val configuredServerUrl = try {
+            BuildConfig.SMARTBOARD_SERVER_URL.trim().removeSuffix("/").takeIf {
+                it.isNotBlank() && !it.startsWith("YOUR_")
+            } ?: SmartBoardConfig.DEFAULT_SERVER_URL
+        } catch (_: Exception) {
+            SmartBoardConfig.DEFAULT_SERVER_URL
+        }
         val isLocalWebEnabled = prefs.getBoolean(KEY_LOCAL_WEB_SERVER_ENABLED, false)
         val rawServerUrl = prefs.getString(KEY_SERVER_URL, null)?.trim().orEmpty()
         val resolvedServerUrl = if (
             rawServerUrl.isBlank() ||
             (!isLocalWebEnabled && rawServerUrl == "http://127.0.0.1:3000")
         ) {
-            SmartBoardConfig.DEFAULT_SERVER_URL
+            configuredServerUrl
         } else {
             rawServerUrl
         }
