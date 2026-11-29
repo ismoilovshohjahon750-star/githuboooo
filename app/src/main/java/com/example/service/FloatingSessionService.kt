@@ -66,6 +66,7 @@ class FloatingSessionService : Service() {
 
     override fun onCreate() {
         super.onCreate()
+        com.example.util.DeployResetHelper.ensureCleanOnNewApkDeploy(this)
 
         accessControl = AccessControlManager(this)
         prefs = SmartBoardPreferences(this)

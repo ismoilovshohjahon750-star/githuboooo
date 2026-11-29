@@ -34,6 +34,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        com.example.util.DeployResetHelper.ensureCleanOnNewApkDeploy(this)
         enableEdgeToEdge()
 
         // 86" Doska hech qachon o'chib qolmasligi uchun ekran doim yoqiq turadi

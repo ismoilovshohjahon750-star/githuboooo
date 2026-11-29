@@ -14,9 +14,9 @@ const ENV_EXTERNAL_API_KEY = (process.env.EXTERNAL_API_KEY || '').trim();
 const DB_FILE = path.join(__dirname, 'data', 'smartboard_db.json');
 const ONLINE_TIMEOUT_MS = 15000;
 const DIVIDER = '────────────────────';
-const { ensureDeployReset } = require('./scripts/reset-data');
+const { ensureDeployReset, wipeAllData, writeBuildDeployId, LAST_DEPLOY_FILE } = require('./scripts/reset-data');
 
-// Har yangi deployda eski ma'lumotlarni tegi bilan tozalash
+// Har yangi deploy yoki ōzgarışda eski ma’lumotlarni tegi bilan tozalaş
 ensureDeployReset();
 
 if (!fs.existsSync(path.join(__dirname, 'data'))) {
@@ -154,6 +154,27 @@ function saveDatabase(data) {
 }
 
 const db = loadDatabase();
+
+function resetEntireDatabase(actorName = 'Admin') {
+  wipeAllData();
+  const newDeployId = writeBuildDeployId() || `manual_${Date.now()}`;
+  try {
+    fs.writeFileSync(LAST_DEPLOY_FILE, newDeployId, 'utf8');
+  } catch (_) {}
+
+  const freshDb = loadDatabase();
+  Object.keys(db).forEach((key) => delete db[key]);
+  Object.assign(db, freshDb);
+
+  connectedBoards.clear();
+  boardQueues.clear();
+  notifiedNewBoards.clear();
+  activeLessons.clear();
+  chatStates.clear();
+
+  logAccess(0, actorName, 'SYSTEM', 'Baza ma’lumotlari tōliq tozalandi va yangi deploy davri boşlandi');
+  return db;
+}
 
 function logAccess(userId, userName, role, action) {
   const entry = {
@@ -834,6 +855,36 @@ app.delete('/api/v1/teachers/:id', requireApiKey, (req, res) => {
 app.get('/api/v1/logs', requireApiKey, (req, res) => {
   const limit = Math.min(500, Math.max(1, parseInt(req.query.limit, 10) || 50));
   res.json({ status: 'ok', logs: (db.logs || []).slice(0, limit) });
+});
+
+app.post('/api/v1/reset', requireApiKey, (req, res) => {
+  const actor = req.apiActor || { id: 0, name: 'API Tizimi', role: 'API' };
+  const confirm = (req.body || {}).confirm;
+  if (confirm !== true && confirm !== 'true') {
+    return res.status(400).json({ error: 'Tasdiqlaş talab qilinadi: {"confirm": true}' });
+  }
+  resetEntireDatabase(actor.name);
+  res.json({
+    status: 'ok',
+    message: 'Baza ma’lumotlari tōliq tozalandi va yangi deploy davri boşlandi',
+    deployEpoch: db.deployEpoch || '',
+    serverTime: getFormattedTime()
+  });
+});
+
+app.post('/api/v1/reset', requireApiKey, (req, res) => {
+  const actor = req.apiActor || { id: 0, name: 'API Tizimi', role: 'API' };
+  const confirm = (req.body || {}).confirm;
+  if (confirm !== true && confirm !== 'true') {
+    return res.status(400).json({ error: 'Tasdiqlaş talab qilinadi: {"confirm": true}' });
+  }
+  resetEntireDatabase(actor.name);
+  res.json({
+    status: 'ok',
+    message: 'Baza ma’lumotlari tōliq tozalandi va yangi deploy davri boşlandi',
+    deployEpoch: db.deployEpoch || '',
+    serverTime: getFormattedTime()
+  });
 });
 
 app.get('/api/board/list', requireApiKey, (req, res) => {

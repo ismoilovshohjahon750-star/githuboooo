@@ -16,7 +16,7 @@ Ushbu server **SmartBoard 86" Doska** ilovasi uchun markaziy boshqaruv markazidi
 3. GitHub repository-ni tanlang (Connect).
 4. Quyidagi parametrlarni kiriting:
    - **Runtime**: `Node`
-   - **Build Command**: `npm install`
+   - **Build Command**: `npm install && npm run build`
    - **Start Command**: `node server.js`
    - **Instance Type**: `Free`
 

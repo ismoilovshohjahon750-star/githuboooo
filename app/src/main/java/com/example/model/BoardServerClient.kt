@@ -107,12 +107,26 @@ class BoardServerClient(
                                 val serverDeployEpoch = if (json.isNull("deployEpoch")) "" else json.optString("deployEpoch", "")
                                 val isRegistered = json.optBoolean("isRegistered", false)
 
-                                if (isRegistered && regRoomName.isNotBlank()) {
+                                val savedEpoch = prefs.getDeployEpoch()
+                                val epochChanged = serverDeployEpoch.isNotBlank() && savedEpoch.isNotBlank() && serverDeployEpoch != savedEpoch
+
+                                if (epochChanged) {
+                                    Log.i(tag, "Server yangi deploy aniqlandi ($savedEpoch -> $serverDeployEpoch). Eski ma’lumotlar tozalanmoqda...")
+                                    com.example.util.DeployResetHelper.wipeOperationalDataForServerReset(context)
+                                    prefs.saveConfig(config.copy(roomName = "", isRegistered = false))
+                                    prefs.setBoardRegistered(false)
+                                    prefs.setServerSynced(false)
+                                    prefs.setDeployEpoch(serverDeployEpoch)
+                                    withContext(Dispatchers.Main) {
+                                        LessonSessionManager.onBoardUnregisteredFromBot?.invoke()
+                                        LessonSessionManager.onDataChangedFromApi?.invoke()
+                                    }
+                                } else if (isRegistered && regRoomName.isNotBlank()) {
                                     val resolvedId = regRoomId.ifBlank { config.boardId }
                                     val needsUpdate = !config.isRegistered ||
                                         regRoomName != config.roomName ||
                                         resolvedId != config.boardId
-                                    if (serverDeployEpoch.isNotBlank() && serverDeployEpoch != prefs.getDeployEpoch()) {
+                                    if (serverDeployEpoch.isNotBlank() && serverDeployEpoch != savedEpoch) {
                                         prefs.setDeployEpoch(serverDeployEpoch)
                                     }
                                     if (!prefs.wasServerSynced()) {
@@ -134,10 +148,9 @@ class BoardServerClient(
                                     }
                                 } else if (!isRegistered && config.isRegistered) {
                                     val withinRegisterGrace = (System.currentTimeMillis() - lastLocalRegisterMs) < 6000L
-                                    val savedEpoch = prefs.getDeployEpoch()
-                                    val epochChanged = serverDeployEpoch.isNotBlank() && savedEpoch.isNotBlank() && serverDeployEpoch != savedEpoch
-                                    if (!withinRegisterGrace && (epochChanged || prefs.wasServerSynced())) {
+                                    if (!withinRegisterGrace && prefs.wasServerSynced()) {
                                         Log.i(tag, "Server bazasi yangilangani yoki xona o'chirilgani sababli mahalliy holat tozalandi.")
+                                        com.example.util.DeployResetHelper.wipeOperationalDataForServerReset(context)
                                         prefs.saveConfig(config.copy(roomName = "", isRegistered = false))
                                         prefs.setBoardRegistered(false)
                                         prefs.setServerSynced(false)
@@ -146,8 +159,11 @@ class BoardServerClient(
                                         }
                                         withContext(Dispatchers.Main) {
                                             LessonSessionManager.onBoardUnregisteredFromBot?.invoke()
+                                            LessonSessionManager.onDataChangedFromApi?.invoke()
                                         }
                                     }
+                                } else if (savedEpoch.isBlank() && serverDeployEpoch.isNotBlank()) {
+                                    prefs.setDeployEpoch(serverDeployEpoch)
                                 }
 
                                 val commandObj = json.optJSONObject("command")

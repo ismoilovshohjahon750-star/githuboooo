@@ -6,6 +6,7 @@
   "scripts": {
     "start": "node server.js",
     "dev": "node server.js",
+    "build": "node scripts/reset-data.js --build",
     "reset-data": "node scripts/reset-data.js",
     "postinstall": "node scripts/reset-data.js --build"
   },

@@ -3,7 +3,7 @@ services:
     name: smartboard-render-server
     runtime: node
     plan: free
-    buildCommand: npm install
+    buildCommand: npm install && npm run build
     startCommand: node server.js
     envVars:
       - key: TELEGRAM_BOT_TOKEN
