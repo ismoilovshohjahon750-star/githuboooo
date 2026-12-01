@@ -41,6 +41,7 @@ import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.SmartDisplay
 import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.material.icons.filled.VisibilityOff
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -263,6 +264,7 @@ fun AdminSettingsDialog(
     onSaveConfig: (SmartBoardConfig) -> Unit,
     onTestToken: suspend (String) -> Pair<Boolean, String>,
     onTestServer: (suspend (String) -> Pair<Boolean, String>)? = null,
+    onResetAllSystemData: () -> Unit = {},
     onDismiss: () -> Unit
 ) {
     var selectedTab by remember { mutableIntStateOf(0) } // 0: Settings, 1: Rooms, 2: Teachers, 3: IT Admins, 4: Access Logs, 5: API
@@ -302,6 +304,7 @@ fun AdminSettingsDialog(
 
     var testStatus by remember { mutableStateOf<Pair<Boolean, String>?>(null) }
     var isTesting by remember { mutableStateOf(false) }
+    var showResetConfirmDialog by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
     val clipboardManager = LocalClipboardManager.current
@@ -839,6 +842,47 @@ fun AdminSettingsDialog(
                                         Icon(imageVector = Icons.Default.Lock, contentDescription = null, modifier = Modifier.size(14.dp))
                                         Spacer(modifier = Modifier.width(4.dp))
                                         Text("Kiosk qulflaş", fontSize = 11.sp)
+                                    }
+                                }
+
+                                Spacer(modifier = Modifier.height(14.dp))
+
+                                // Tizim ma’lumotlarini tōliq tozalaş bloki
+                                Surface(
+                                    color = Color(0xFF221118),
+                                    shape = RoundedCornerShape(12.dp),
+                                    border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFFEF4444).copy(alpha = 0.55f)),
+                                    modifier = Modifier.fillMaxWidth()
+                                ) {
+                                    Column(modifier = Modifier.padding(12.dp)) {
+                                        Text(
+                                            text = "Tizim ma’lumotlarini tozalaş",
+                                            fontWeight = FontWeight.Bold,
+                                            fontSize = 13.sp,
+                                            color = Color(0xFFFCA5A5)
+                                        )
+                                        Spacer(modifier = Modifier.height(4.dp))
+                                        Text(
+                                            text = "Barça xonalar, ōqituvçilar, jurnallar, fon va keş fayllarini ōçiradi. API tizimi faol qoladi hamda Super Admin va IT Admin huquqlari saqlanadi.",
+                                            fontSize = 11.sp,
+                                            color = TextSecondary
+                                        )
+                                        Spacer(modifier = Modifier.height(8.dp))
+                                        Button(
+                                            onClick = { showResetConfirmDialog = true },
+                                            colors = ButtonDefaults.buttonColors(
+                                                containerColor = Color(0xFFDC2626),
+                                                contentColor = Color.White
+                                            ),
+                                            shape = RoundedCornerShape(8.dp),
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .testTag("btn_reset_system_data")
+                                        ) {
+                                            Icon(imageVector = Icons.Default.Delete, contentDescription = null, modifier = Modifier.size(15.dp))
+                                            Spacer(modifier = Modifier.width(6.dp))
+                                            Text("Tizim ma’lumotlarini tozalaş", fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                                        }
                                     }
                                 }
                             }
@@ -1947,7 +1991,8 @@ fun AdminSettingsDialog(
                                             "POST /api/v1/board/pause" to "Taymerni pauza qiliş yoki davom ettiriş",
                                             "GET/POST/DELETE /api/v1/rooms" to "Xonalarni kōriş, qōşiş va ōçiriş",
                                             "GET/POST/DELETE /api/v1/teachers" to "Ōqituvçilarni kōriş, qōşiş va ōçiriş",
-                                            "GET  /api/v1/logs" to "Kiriş va boşqaruv jurnali"
+                                            "GET  /api/v1/logs" to "Kiriş va boşqaruv jurnali",
+                                            "POST /api/v1/reset" to "Tizim ma’lumotlarini tozalaş (API va Adminlar saqlanadi)"
                                         )
 
                                         endpointRows.forEach { (route, desc) ->
@@ -2038,5 +2083,51 @@ fun AdminSettingsDialog(
                 }
             }
         }
+    }
+
+    if (showResetConfirmDialog) {
+        AlertDialog(
+            onDismissRequest = { showResetConfirmDialog = false },
+            containerColor = SurfaceDark,
+            titleContentColor = TextPrimary,
+            textContentColor = TextSecondary,
+            title = {
+                Text(
+                    text = "Tizim ma’lumotlarini tōliq tozalaş",
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 16.sp
+                )
+            },
+            text = {
+                Text(
+                    text = "Tasdiqlasangiz barça xonalar, ōqituvçilar, jurnallar, jonli fon va launcher sozlamalari, keş hamda vaqtinçalik fayllar tōliq ōçiriladi.\n\nAPI tizimi va kalitlar, Super Admin (${AccessControlManager.SUPER_ADMIN_ID}) hamda barcha IT Adminlar (${itAdmins.size} ta) saqlab qolinadi.",
+                    fontSize = 13.sp
+                )
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        showResetConfirmDialog = false
+                        onResetAllSystemData()
+                    },
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = Color(0xFFDC2626),
+                        contentColor = Color.White
+                    ),
+                    modifier = Modifier.testTag("btn_confirm_reset_system_data")
+                ) {
+                    Text("Ha, tozalaş", fontWeight = FontWeight.Bold)
+                }
+            },
+            dismissButton = {
+                OutlinedButton(
+                    onClick = { showResetConfirmDialog = false },
+                    colors = ButtonDefaults.outlinedButtonColors(contentColor = TextSecondary),
+                    modifier = Modifier.testTag("btn_cancel_reset_system_data")
+                ) {
+                    Text("Bekor qiliş")
+                }
+            }
+        )
     }
 }

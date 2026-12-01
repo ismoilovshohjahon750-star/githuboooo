@@ -198,7 +198,14 @@ class SmartBoardViewModel(application: Application) : AndroidViewModel(applicati
         LessonSessionManager.onDataChangedFromApi = {
             viewModelScope.launch(Dispatchers.Main) {
                 val freshConfig = prefs.loadConfig()
-                _uiState.value = _uiState.value.copy(config = freshConfig)
+                _uiState.value = _uiState.value.copy(
+                    config = freshConfig,
+                    isLocked = LessonSessionManager.isLocked.value,
+                    activeSecondsRemaining = LessonSessionManager.activeSeconds.value,
+                    sessionTotalSeconds = LessonSessionManager.sessionTotalSeconds.value,
+                    teacherName = LessonSessionManager.teacherName.value,
+                    isTimerPaused = LessonSessionManager.isPaused.value
+                )
                 refreshAccessData()
             }
         }
@@ -303,6 +310,33 @@ class SmartBoardViewModel(application: Application) : AndroidViewModel(applicati
     fun clearLogs() {
         accessControl.clearLogs()
         refreshAccessData()
+    }
+
+    fun resetAllSystemData() {
+        timerJob?.cancel()
+        timerJob = null
+        com.example.util.DeployResetHelper.wipeAllLocalData(getApplication())
+        LessonSessionManager.onResetWebServerData?.invoke()
+        LessonSessionManager.onReloadApiServer?.invoke()
+        val freshConfig = prefs.loadConfig()
+        LessonSessionManager.isLocked.value = true
+        LessonSessionManager.isPaused.value = false
+        _uiState.value = _uiState.value.copy(
+            isLocked = true,
+            currentMode = BoardScreenMode.STANDBY_LOCK,
+            activeSecondsRemaining = LessonSessionManager.activeSeconds.value,
+            sessionTotalSeconds = LessonSessionManager.sessionTotalSeconds.value,
+            teacherName = "",
+            isTimerPaused = false,
+            config = freshConfig,
+            isBoardRegistered = prefs.isBoardRegistered(),
+            showAdminPinDialog = false,
+            showSettingsDialog = false,
+            lockMessageNotice = "Barça tizim ma’lumotlari tozalandi (API va Adminlar saqlandi)"
+        )
+        refreshAccessData()
+        playBeepTone(ToneGenerator.TONE_PROP_PROMPT)
+        _onLockEvent.tryEmit(Unit)
     }
 
     fun startLessonSession(

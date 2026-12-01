@@ -29,6 +29,7 @@ object LessonSessionManager {
     var onOpenWhiteboard: (() -> Unit)? = null
     var onReloadBotToken: (() -> Unit)? = null
     var onReloadApiServer: (() -> Unit)? = null
+    var onResetWebServerData: (() -> Unit)? = null
     var onDataChangedFromApi: (() -> Unit)? = null
 
     // Yangi doska aniqlanganda yoki botdan xona ro'yxatdan o'tkazilganda

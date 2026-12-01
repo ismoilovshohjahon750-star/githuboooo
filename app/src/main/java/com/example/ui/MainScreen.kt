@@ -151,6 +151,9 @@ fun MainScreen(
                 onTestServer = { url ->
                     boardViewModel.testServerConnection(url)
                 },
+                onResetAllSystemData = {
+                    boardViewModel.resetAllSystemData()
+                },
                 onDismiss = {
                     boardViewModel.closeSettingsDialog()
                 }

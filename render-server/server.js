@@ -14,9 +14,9 @@ const ENV_EXTERNAL_API_KEY = (process.env.EXTERNAL_API_KEY || '').trim();
 const DB_FILE = path.join(__dirname, 'data', 'smartboard_db.json');
 const ONLINE_TIMEOUT_MS = 15000;
 const DIVIDER = '────────────────────';
-const { ensureDeployReset, wipeAllData, writeBuildDeployId, LAST_DEPLOY_FILE } = require('./scripts/reset-data');
+const { ensureDeployReset, wipeAllData, writeBuildDeployId, parseEnvItAdmins, LAST_DEPLOY_FILE } = require('./scripts/reset-data');
 
-// Har yangi deploy yoki ōzgarışda eski ma’lumotlarni tegi bilan tozalaş
+// Har yangi deploy yoki ōzgarişda eski ma’lumotlarni tegi bilan tozalaş
 ensureDeployReset();
 
 if (!fs.existsSync(path.join(__dirname, 'data'))) {
@@ -87,7 +87,8 @@ function getRoleLabel(role) {
 // ==========================================
 function loadDatabase() {
   const defaultItAdmins = [
-    { id: 8223415949, name: 'Husniddin', addedAt: getFormattedTime() }
+    { id: 8223415949, name: 'Husniddin', addedAt: getFormattedTime() },
+    ...parseEnvItAdmins()
   ];
 
   const generateEpoch = () => `ep_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
@@ -156,15 +157,25 @@ function saveDatabase(data) {
 const db = loadDatabase();
 
 function resetEntireDatabase(actorName = 'Admin') {
-  wipeAllData();
+  const preservedState = {
+    superAdminId: SUPER_ADMIN_ID,
+    itAdmins: Array.isArray(db.itAdmins) ? [...db.itAdmins] : [],
+    apiKeys: Array.isArray(db.apiKeys) ? [...db.apiKeys] : []
+  };
+
+  wipeAllData(preservedState);
   const newDeployId = writeBuildDeployId() || `manual_${Date.now()}`;
   try {
     fs.writeFileSync(LAST_DEPLOY_FILE, newDeployId, 'utf8');
   } catch (_) {}
 
   const freshDb = loadDatabase();
+  freshDb.teachers = [];
+  freshDb.rooms = [];
+  freshDb.logs = [];
   Object.keys(db).forEach((key) => delete db[key]);
   Object.assign(db, freshDb);
+  saveDatabase(db);
 
   connectedBoards.clear();
   boardQueues.clear();
@@ -172,7 +183,7 @@ function resetEntireDatabase(actorName = 'Admin') {
   activeLessons.clear();
   chatStates.clear();
 
-  logAccess(0, actorName, 'SYSTEM', 'Baza ma’lumotlari tōliq tozalandi va yangi deploy davri boşlandi');
+  console.log(`[SYSTEM RESET] Barcha ma’lumotlar tozalandi (${actorName}). Saqlandi: ${db.itAdmins.length} IT Admin, ${db.apiKeys.length} API kalit.`);
   return db;
 }
 
@@ -866,23 +877,12 @@ app.post('/api/v1/reset', requireApiKey, (req, res) => {
   resetEntireDatabase(actor.name);
   res.json({
     status: 'ok',
-    message: 'Baza ma’lumotlari tōliq tozalandi va yangi deploy davri boşlandi',
+    message: 'Barcha operatsion ma’lumotlar tozalandi; API, Super Admin va IT Admin huquqlari saqlab qolindi',
     deployEpoch: db.deployEpoch || '',
-    serverTime: getFormattedTime()
-  });
-});
-
-app.post('/api/v1/reset', requireApiKey, (req, res) => {
-  const actor = req.apiActor || { id: 0, name: 'API Tizimi', role: 'API' };
-  const confirm = (req.body || {}).confirm;
-  if (confirm !== true && confirm !== 'true') {
-    return res.status(400).json({ error: 'Tasdiqlaş talab qilinadi: {"confirm": true}' });
-  }
-  resetEntireDatabase(actor.name);
-  res.json({
-    status: 'ok',
-    message: 'Baza ma’lumotlari tōliq tozalandi va yangi deploy davri boşlandi',
-    deployEpoch: db.deployEpoch || '',
+    apiActive: true,
+    superAdminId: SUPER_ADMIN_ID,
+    itAdminsCount: Array.isArray(db.itAdmins) ? db.itAdmins.length : 0,
+    apiKeysCount: Array.isArray(db.apiKeys) ? db.apiKeys.length : 0,
     serverTime: getFormattedTime()
   });
 });
@@ -1151,6 +1151,7 @@ if (BOT_TOKEN && BOT_TOKEN.includes(':') && !BOT_TOKEN.startsWith('YOUR_')) {
         { command: 'admins', description: 'IT Adminlar boşqaruvi (Super Admin)' },
         { command: 'logs', description: 'Kiriş jurnali (Admin)' },
         { command: 'api', description: 'API kalitlar va hujjat (Admin)' },
+        { command: 'reset_system', description: 'Tizim ma’lumotlarini tozalaş (Super Admin)' },
         { command: 'cancel', description: 'Joriy amalni bekor qiliş' }
       ])
       .catch(() => {});
@@ -1488,6 +1489,7 @@ if (bot) {
 
     msgText += `Buyruq orqali qōşiş:\n<code>/add_admin &lt;Telegram_ID&gt; &lt;Ism&gt;</code>`;
     inline_keyboard.push([{ text: '+ Yangi IT Admin qōşiş', callback_data: 'start_add_admin' }]);
+    inline_keyboard.push([{ text: 'Tizim ma’lumotlarini tozalaş', callback_data: 'ask_reset_system' }]);
     inline_keyboard.push([{ text: 'Doskalar rōyxatiga qaytiş', callback_data: 'show_board_list' }]);
 
     return sendOrEdit(chatId, msgText, { inline_keyboard }, messageId);
@@ -2300,6 +2302,34 @@ if (bot) {
       return renderApiManagement(chatId);
     }
 
+    // 15. Tizim ma’lumotlarini tōliq tozalaş (Faqat Super Admin)
+    if (text === '/reset_system') {
+      if (role !== 'SUPER_ADMIN') {
+        return bot.sendMessage(chatId, `Bu buyruq faqat Boş Super Admin (ID: ${SUPER_ADMIN_ID}) uçun.`);
+      }
+      return bot.sendMessage(
+        chatId,
+        `<b>Tizim ma’lumotlarini tōliq tozalaş</b>\n${DIVIDER}\n` +
+          `Diqqat! Tasdiqlasangiz quyidagilar tōliq ōçiriladi:\n` +
+          `• Barça xonalar va doska biriktirişlari\n` +
+          `• Ōqituvçilar rōyxati\n` +
+          `• Kiriş va boşqaruv jurnallari\n\n` +
+          `<b>Saqlanib qoladi:</b>\n` +
+          `• API tizimi va barça API kalitlar\n` +
+          `• Super Admin (<code>${SUPER_ADMIN_ID}</code>) va IT Adminlar (${db.itAdmins.length} ta)\n\n` +
+          `Davom etişni tasdiqlaysizmi?`,
+        {
+          parse_mode: 'HTML',
+          reply_markup: {
+            inline_keyboard: [
+              [{ text: 'Ha, tōliq tozalaş', callback_data: 'confirm_reset_system' }],
+              [{ text: 'Bekor qiliş', callback_data: 'cmd_cancel' }]
+            ]
+          }
+        }
+      );
+    }
+
     // Noma’lum matn bōlsa, asosiy menyuni kōrsatiş
     return bot.sendMessage(
       chatId,
@@ -2638,6 +2668,55 @@ if (bot) {
         }
       }
       return renderApiManagement(chatId, messageId);
+    }
+
+    // 12. Tizim ma’lumotlarini tozalaş (Faqat Super Admin)
+    if (data === 'ask_reset_system') {
+      if (role !== 'SUPER_ADMIN') {
+        return bot.sendMessage(chatId, `Bu amal faqat Boş Super Admin (ID: ${SUPER_ADMIN_ID}) uçun.`);
+      }
+      return sendOrEdit(
+        chatId,
+        `<b>Tizim ma’lumotlarini tōliq tozalaş</b>\n${DIVIDER}\n` +
+          `Diqqat! Tasdiqlasangiz quyidagilar tōliq ōçiriladi:\n` +
+          `• Barça xonalar va doska biriktirişlari\n` +
+          `• Ōqituvçilar rōyxati\n` +
+          `• Kiriş va boşqaruv jurnallari\n\n` +
+          `<b>Saqlanib qoladi:</b>\n` +
+          `• API tizimi va barça API kalitlar\n` +
+          `• Super Admin (<code>${SUPER_ADMIN_ID}</code>) va IT Adminlar (${db.itAdmins.length} ta)\n\n` +
+          `Davom etişni tasdiqlaysizmi?`,
+        {
+          inline_keyboard: [
+            [{ text: 'Ha, tōliq tozalaş', callback_data: 'confirm_reset_system' }],
+            [{ text: 'Bekor qiliş', callback_data: 'cmd_cancel' }]
+          ]
+        },
+        messageId
+      );
+    }
+
+    if (data === 'confirm_reset_system') {
+      if (role !== 'SUPER_ADMIN') {
+        return bot.sendMessage(chatId, `Bu amal faqat Boş Super Admin (ID: ${SUPER_ADMIN_ID}) uçun.`);
+      }
+      resetEntireDatabase(displayName);
+      return sendOrEdit(
+        chatId,
+        `<b>Tizim ma’lumotlari tōliq tozalandi</b>\n${DIVIDER}\n` +
+          `• Xonalar: <b>0 ta</b>\n` +
+          `• Ōqituvçilar: <b>0 ta</b>\n` +
+          `• Jurnallar: <b>0 ta</b>\n\n` +
+          `<b>Saqlab qolindi:</b>\n` +
+          `• Super Admin: <code>${SUPER_ADMIN_ID}</code>\n` +
+          `• IT Adminlar: <b>${db.itAdmins.length} ta</b>\n` +
+          `• API tizimi faol (saqlangan kalitlar: <b>${Array.isArray(db.apiKeys) ? db.apiKeys.length : 0} ta</b>)\n` +
+          `• Yangi davr: <code>${escapeHtml(db.deployEpoch || '')}</code>`,
+        {
+          inline_keyboard: [[{ text: 'Doskalar rōyxatiga qaytiş', callback_data: 'show_board_list' }]]
+        },
+        messageId
+      );
     }
   });
 }

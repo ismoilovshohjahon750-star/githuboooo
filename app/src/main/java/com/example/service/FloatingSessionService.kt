@@ -108,6 +108,10 @@ class FloatingSessionService : Service() {
         LessonSessionManager.onReloadApiServer = {
             startOrReloadApiServer()
         }
+        LessonSessionManager.onResetWebServerData = {
+            embeddedWebServer?.resetOperationalDataPreservingApiAndAdmins()
+            startOrReloadApiServer()
+        }
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
@@ -513,6 +517,16 @@ class FloatingSessionService : Service() {
             override fun syncTeacherRemoved(id: Long) {
                 accessControl.removeTeacher(id)
                 accessControl.logAccess(id, "API Tizimi", "API orqali ōqituvçi ōçirildi: $id")
+            }
+
+            override fun resetAllSystemData() {
+                com.example.util.DeployResetHelper.wipeAllLocalData(this@FloatingSessionService)
+                embeddedWebServer?.resetOperationalDataPreservingApiAndAdmins()
+                serviceScope.launch(Dispatchers.Main) {
+                    executeLock("THIS", isFromServer = false)
+                    startOrReloadApiServer()
+                    LessonSessionManager.onDataChangedFromApi?.invoke()
+                }
             }
         }
 

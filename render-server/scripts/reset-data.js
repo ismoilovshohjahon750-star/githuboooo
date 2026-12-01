@@ -7,6 +7,8 @@ const DATA_DIR = path.join(ROOT_DIR, 'data');
 const DEPLOY_ID_FILE = path.join(ROOT_DIR, '.deploy-build-id');
 const LAST_DEPLOY_FILE = path.join(DATA_DIR, '.last-deploy-id');
 
+const DB_FILE = path.join(DATA_DIR, 'smartboard_db.json');
+
 function removeDirContents(dirPath) {
   if (!fs.existsSync(dirPath)) return;
   for (const entry of fs.readdirSync(dirPath)) {
@@ -19,9 +21,95 @@ function removeDirContents(dirPath) {
   }
 }
 
-function wipeAllData() {
+function getFormattedTimestamp() {
+  const d = new Date();
+  const pad = (n) => String(n).padStart(2, '0');
+  return `${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}/${pad(d.getDate())}/${pad(d.getMonth() + 1)}/${d.getFullYear()}`;
+}
+
+function parseEnvItAdmins() {
+  const raw = String(process.env.IT_ADMIN_IDS || '').trim();
+  const list = [];
+  if (!raw) return list;
+  for (const token of raw.split(',')) {
+    const part = token.trim();
+    if (!part) continue;
+    const [idStr, ...nameParts] = part.split(':');
+    const id = parseInt((idStr || '').trim(), 10);
+    if (id && id > 0) {
+      list.push({
+        id,
+        name: nameParts.join(':').trim() || `IT Admin (${id})`,
+        addedAt: getFormattedTimestamp()
+      });
+    }
+  }
+  return list;
+}
+
+function readPreservedState(overrideState = null) {
+  const fallbackSuperAdmin = parseInt(process.env.SUPER_ADMIN_ID || '8453381252', 10) || 8453381252;
+  const defaultItAdmins = [
+    { id: 8223415949, name: 'Husniddin', addedAt: getFormattedTimestamp() },
+    ...parseEnvItAdmins()
+  ];
+
+  let parsed = null;
+  if (overrideState && typeof overrideState === 'object') {
+    parsed = overrideState;
+  } else if (fs.existsSync(DB_FILE)) {
+    try {
+      parsed = JSON.parse(fs.readFileSync(DB_FILE, 'utf8'));
+    } catch (_) {}
+  }
+
+  const preservedAdmins = [];
+  const seenAdminIds = new Set();
+  const appendAdmin = (a) => {
+    if (!a) return;
+    const numId = Number(a.id);
+    if (!numId || numId <= 0 || seenAdminIds.has(numId)) return;
+    seenAdminIds.add(numId);
+    preservedAdmins.push({
+      id: numId,
+      name: String(a.name || `IT Admin (${numId})`).trim(),
+      addedAt: String(a.addedAt || getFormattedTimestamp())
+    });
+  };
+
+  if (parsed && Array.isArray(parsed.itAdmins)) {
+    parsed.itAdmins.forEach(appendAdmin);
+  }
+  defaultItAdmins.forEach(appendAdmin);
+
+  const preservedApiKeys = [];
+  const seenKeyIds = new Set();
+  if (parsed && Array.isArray(parsed.apiKeys)) {
+    for (const k of parsed.apiKeys) {
+      if (!k || !k.keyHash) continue;
+      const keyId = String(k.id || `key_${preservedApiKeys.length}`);
+      if (seenKeyIds.has(keyId)) continue;
+      seenKeyIds.add(keyId);
+      preservedApiKeys.push({ ...k, id: keyId });
+    }
+  }
+
+  const parsedSuperId = parsed && Number(parsed.superAdminId);
+  const superAdminId = (parsedSuperId && parsedSuperId > 0) ? parsedSuperId : fallbackSuperAdmin;
+
+  return {
+    superAdminId,
+    itAdmins: preservedAdmins,
+    apiKeys: preservedApiKeys
+  };
+}
+
+function wipeAllData(overridePreserved = null) {
   try {
-    // 1. data/ papkasidagi barcha ma’lumotlar (smartboard_db.json, jurnallar va h.k.) ni tōliq ōçiriş
+    // 0. API kalitlar, Super Admin va IT Admin huquqlarini ōçirişdan oldin ajratib oliş
+    const preserved = readPreservedState(overridePreserved);
+
+    // 1. data/ papkasidagi barcha eski fayllar (xonalar, ōqituvçilar, jurnallar, vaqtinçalik fayllar) ni tōliq ōçiriş
     if (fs.existsSync(DATA_DIR)) {
       removeDirContents(DATA_DIR);
     } else {
@@ -43,7 +131,19 @@ function wipeAllData() {
       }
     }
 
-    console.log('[DEPLOY RESET] Barcha eski ma’lumotlar tegi bilan tōliq ōçirildi.');
+    // 3. Toza bazani faqat saqlanadigan Admin huquqlari va API kalitlari bilan qayta yoziş
+    const cleanDb = {
+      deployEpoch: `ep_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`,
+      superAdminId: preserved.superAdminId,
+      itAdmins: preserved.itAdmins,
+      teachers: [],
+      rooms: [],
+      logs: [],
+      apiKeys: preserved.apiKeys
+    };
+    fs.writeFileSync(DB_FILE, JSON.stringify(cleanDb, null, 2), 'utf8');
+
+    console.log('[DEPLOY RESET] Barcha operatsion ma’lumotlar tōliq ōçirildi (API, Super Admin va IT Adminlar saqlandi).');
     return true;
   } catch (err) {
     console.error('[DEPLOY RESET] Ma’lumotlarni tozalaşda xatolik:', err);
@@ -68,8 +168,7 @@ function getDeployIdentifier() {
     } catch (_) {}
   }
 
-  // 3. Kod fayllari (server.js, package.json, reset-data.js) ning kriptografik SHA-256 xeşi
-  // Har qanday kod ōzgarişi yuz berganda xeş ōzgaradi va yangi deploy deb hisoblanadi
+  // 3. Kod fayllari ning kriptografik SHA-256 xeşi
   try {
     const hash = crypto.createHash('sha256');
     const filesToHash = [
@@ -98,7 +197,7 @@ function writeBuildDeployId() {
     fs.writeFileSync(DEPLOY_ID_FILE, deployId, 'utf8');
     return deployId;
   } catch (err) {
-    console.error('[DEPLOY RESET] Deploy ID yozışda xatolik:', err);
+    console.error('[DEPLOY RESET] Deploy ID yozişda xatolik:', err);
     return null;
   }
 }
@@ -127,7 +226,7 @@ function ensureDeployReset() {
 
     // Agar avvalgi deploy belgisi bōlmasa yoki yangi deploy ID ga teng bōlmasa
     if (!lastDeployId || currentDeployId !== lastDeployId) {
-      console.log(`[DEPLOY RESET] Yangi deploy / ōzgarışlar aniqlandi (${currentDeployId}). Eski ma’lumotlar tozalanmoqda...`);
+      console.log(`[DEPLOY RESET] Yangi deploy / ōzgarişlar aniqlandi (${currentDeployId}). Eski ma’lumotlar tozalanmoqda...`);
       wipeAllData();
       try {
         fs.writeFileSync(LAST_DEPLOY_FILE, currentDeployId, 'utf8');
@@ -160,6 +259,8 @@ module.exports = {
   writeBuildDeployId,
   ensureDeployReset,
   getDeployIdentifier,
+  readPreservedState,
+  parseEnvItAdmins,
   DATA_DIR,
   LAST_DEPLOY_FILE
 };

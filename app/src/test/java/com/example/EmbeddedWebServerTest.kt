@@ -166,4 +166,118 @@ class EmbeddedWebServerTest {
         assertFalse(clientCfg.isLocalWebServerEnabled)
         assertEquals("http://192.168.100.101:3000", clientCfg.serverUrl)
     }
+
+    @Test
+    fun `api v1 reset wipes rooms teachers and logs while keeping api key and admins alive`() {
+        val dbFile = File(context.filesDir, "smartboard_web_db.json")
+        assertTrue(dbFile.exists())
+        val initialDb = JSONObject(dbFile.readText(Charsets.UTF_8))
+        val apiKey = initialDb.getString("apiKey")
+        assertTrue(apiKey.isNotBlank())
+
+        // Login as Super Admin and add IT Admin, room, teacher
+        val (_, loginText) = request(
+            "POST",
+            "/api/auth/login",
+            JSONObject().put("username", "admin").put("password", "admin1234")
+        )
+        val token = JSONObject(loginText).getString("token")
+
+        val (addAdminCode, _) = request(
+            "POST",
+            "/api/it-admins",
+            JSONObject().put("name", "Sarvar IT").put("username", "sarvarit").put("password", "pass1234"),
+            token = token
+        )
+        assertEquals(200, addAdminCode)
+
+        val (addRoomCode, _) = request(
+            "POST",
+            "/api/rooms",
+            JSONObject().put("id", "AA:BB:CC:DD:EE:99").put("name", "205-Kimyo"),
+            token = token
+        )
+        assertEquals(200, addRoomCode)
+
+        val (addTeacherCode, _) = request(
+            "POST",
+            "/api/teachers",
+            JSONObject().put("name", "Olimjon").put("username", "olimjon").put("password", "pass1234"),
+            token = token
+        )
+        assertEquals(200, addTeacherCode)
+
+        // Call POST /api/v1/reset with X-API-Key
+        val resetConn = (URL("http://127.0.0.1:$testPort/api/v1/reset").openConnection() as HttpURLConnection).apply {
+            requestMethod = "POST"
+            setRequestProperty("Content-Type", "application/json")
+            setRequestProperty("X-API-Key", apiKey)
+            doOutput = true
+            outputStream.use { it.write("{\"confirm\":true}".toByteArray(Charsets.UTF_8)) }
+        }
+        assertEquals(200, resetConn.responseCode)
+        resetConn.disconnect()
+
+        // Verify server is STILL running and accepts the same X-API-Key
+        val dataConn = (URL("http://127.0.0.1:$testPort/api/v1/data").openConnection() as HttpURLConnection).apply {
+            requestMethod = "GET"
+            setRequestProperty("X-API-Key", apiKey)
+        }
+        assertEquals(200, dataConn.responseCode)
+        val dataJson = JSONObject(dataConn.inputStream.use { it.readBytes().toString(Charsets.UTF_8) })
+        dataConn.disconnect()
+
+        assertEquals(0, dataJson.getJSONArray("rooms").length())
+        assertEquals(0, dataJson.getJSONArray("teachers").length())
+        assertEquals(0, dataJson.getJSONArray("logs").length())
+        assertTrue(dataJson.getJSONArray("itAdmins").length() >= 2)
+    }
+
+    @Test
+    fun `deploy reset helper wipes operational data and caches while preserving api and it admins`() {
+        val prefs = SmartBoardPreferences(context)
+        val access = com.example.model.AccessControlManager(context)
+        val dockStorage = com.example.util.LauncherDockStorage(context)
+        val wallPrefs = context.getSharedPreferences("sam_wallpaper_prefs", Context.MODE_PRIVATE)
+
+        val initialConfig = prefs.loadConfig().copy(
+            roomName = "301-Matematika",
+            isRegistered = true,
+            adminPin = "5678",
+            apiEnabled = true,
+            apiPort = 3456
+        )
+        prefs.saveConfig(initialConfig)
+        prefs.setBoardRegistered(true)
+        val preservedApiKey = prefs.getOrCreateApiKey()
+
+        access.addItAdmin(99887766L, "Dilshod IT")
+        access.addTeacher(11223344L, "Hasan")
+        access.addRoom("ROOM_301", "301-Matematika", "Admin")
+        access.logAccess(0L, "Test", "Test action")
+
+        dockStorage.savePinnedPackages(listOf("com.android.chrome"))
+        wallPrefs.edit().putString("key_wallpaper_url", "https://example.com").commit()
+        val tempCacheFile = File(context.cacheDir, "temp_test.tmp").apply { writeText("cached") }
+
+        com.example.util.DeployResetHelper.wipeAllLocalData(context)
+
+        val afterConfig = prefs.loadConfig()
+        assertTrue(afterConfig.apiEnabled)
+        assertEquals(3456, afterConfig.apiPort)
+        assertEquals(preservedApiKey, afterConfig.apiKey)
+        assertEquals("5678", afterConfig.adminPin)
+        assertEquals("", afterConfig.roomName)
+        assertFalse(afterConfig.isRegistered)
+
+        assertTrue(access.getTeachers().isEmpty())
+        assertTrue(access.getRooms().isEmpty())
+        assertTrue(access.getAccessLogs().isEmpty())
+        val adminsAfter = access.getItAdmins()
+        assertTrue(adminsAfter.any { it.id == 8223415949L })
+        assertTrue(adminsAfter.any { it.id == 99887766L && it.name == "Dilshod IT" })
+
+        assertFalse(tempCacheFile.exists())
+        assertFalse(wallPrefs.contains("key_wallpaper_url"))
+    }
 }

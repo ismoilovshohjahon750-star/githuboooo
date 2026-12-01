@@ -55,6 +55,7 @@ class EmbeddedWebServer(
         fun syncRoomRemoved(id: String)
         fun syncTeacherAdded(id: Long, name: String)
         fun syncTeacherRemoved(id: Long)
+        fun resetAllSystemData() {}
     }
 
     private val dbFile = File(context.filesDir, "smartboard_web_db.json")
@@ -1410,6 +1411,33 @@ class EmbeddedWebServer(
             return
         }
 
+        if (pathname == "/api/v1/reset" && method == "POST") {
+            authenticateApiAccess(headers, out, corsOrigin) ?: return
+            val rawConfirm = bodyJson.opt("confirm")
+            val isConfirmed = rawConfirm == true || rawConfirm?.toString()?.equals("true", ignoreCase = true) == true
+            if (!isConfirmed) {
+                sendJson(out, 400, JSONObject().put("error", "Tasdiqlaş talab qilinadi: {\"confirm\": true}"), corsOrigin)
+                return
+            }
+            bridge?.resetAllSystemData()
+            resetOperationalDataPreservingApiAndAdmins()
+            val itAdminsCount = synchronized(dbLock) { db.optJSONArray("itAdmins")?.length() ?: 0 }
+            sendJson(
+                out,
+                200,
+                JSONObject().apply {
+                    put("status", "ok")
+                    put("message", "Barcha operatsion ma’lumotlar tozalandi; API, Super Admin va IT Adminlar saqlandi")
+                    put("apiActive", true)
+                    put("superAdminPreserved", true)
+                    put("itAdminsCount", itAdminsCount)
+                    put("serverTime", getFormattedTime())
+                },
+                corsOrigin
+            )
+            return
+        }
+
         // Board APK endpoints
         if (method == "GET" && pathname == "/api/board/list") {
             authenticateApiAccess(headers, out, corsOrigin) ?: return
@@ -1730,6 +1758,19 @@ class EmbeddedWebServer(
         } catch (e: Exception) {
             Log.e(tag, "Bazani saqlashda xatolik: ${e.message}")
         }
+    }
+
+    fun resetOperationalDataPreservingApiAndAdmins() {
+        synchronized(dbLock) {
+            db.put("teachers", JSONArray())
+            db.put("rooms", JSONArray())
+            db.put("logs", JSONArray())
+            connectedBoards.clear()
+            boardQueues.clear()
+            newlyDetectedHistory.clear()
+            saveDatabaseLocked()
+        }
+        LessonSessionManagerInvokeHelper.notifyDataChanged()
     }
 
     private fun logAccessLocked(userId: Long, userName: String, role: String, action: String) {
